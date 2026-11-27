@@ -159,11 +159,9 @@ class MiaoRightAppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func applicationShouldHandleReopen(_: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
-        if !flag {
-            if consumeUpdateRelaunchSuppression() { return true }
-            WindowActionStorage.shared.showMainWindow()
-        }
-        return true
+        guard !flag, !consumeUpdateRelaunchSuppression() else { return false }
+        WindowActionStorage.shared.showMainWindow()
+        return false
     }
 
     private func consumeUpdateRelaunchSuppression() -> Bool {

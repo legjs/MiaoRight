@@ -11,6 +11,7 @@ struct FileTaskView: View {
     @State private var rule = BatchRenameRule(mode: .affixes)
     @State private var plan: BatchRenamePlan?
     @State private var error: String?
+    @State private var completedArchive: URL?
     @State private var archiveName = ""
     @State private var selectedArchiveFolder: URL?
 
@@ -41,7 +42,23 @@ struct FileTaskView: View {
 
     var body: some View {
         Group {
-            if onClose != nil {
+            if let completedArchive, let onClose {
+                VStack(alignment: .leading, spacing: 12) {
+                    Label(L10n.text("压缩完成", "Archive Created"), systemImage: "checkmark.circle")
+                        .font(.headline)
+                    Text(completedArchive.lastPathComponent)
+                        .textSelection(.enabled)
+                    HStack {
+                        Button(L10n.text("在访达中显示", "Show in Finder")) {
+                            NSWorkspace.shared.activateFileViewerSelecting([completedArchive])
+                        }
+                        Spacer()
+                        Button(L10n.text("完成", "Done"), action: onClose)
+                            .keyboardShortcut(.defaultAction)
+                    }
+                }
+                .padding(16)
+            } else if onClose != nil {
                 form
             } else {
                 ScrollView { form }
@@ -216,8 +233,12 @@ struct FileTaskView: View {
             switch result {
             case .success(let result):
                 ActionUsage.record(request.kind == .compress ? "压缩…" : "批量重命名…")
-                ActionResultPresentation.shared.present(result)
-                if let onClose { onClose() } else { tasks.request = nil }
+                if compressing, onClose != nil, let path = result.outputPaths.first {
+                    completedArchive = URL(fileURLWithPath: path)
+                } else {
+                    ActionResultPresentation.shared.present(result)
+                    tasks.request = nil
+                }
                 self.password = ""; confirmation = ""
             case .failure(let failure): error = failure.localizedDescription
             }

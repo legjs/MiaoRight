@@ -56,6 +56,8 @@ The result view can reveal output files in Finder. During the current app sessio
 
 Compression and extraction use the bundled 7-Zip helper for the app’s architecture and keep passwords in memory for the current operation. The Quick Look preview uses the system libarchive to read metadata. [Bundled 7-Zip](ThirdParty/7zip/README.md)
 
+The compression window shows the finished archive and can reveal it in Finder.
+
 ## Encrypted Vault
 
 Open **Vault** to create a local AES-256 encrypted disk image. Add files from the Vault tab, or enable **Add to Vault** in **Context Menu → Add Action** and use it in Finder after creating the vault. Adding files moves them into the vault. **Extract…** copies an item out.

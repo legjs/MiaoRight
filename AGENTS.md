@@ -32,7 +32,7 @@ open build/MiaoRight.app        # ⚠️ 必须用 open 启动,直接执行二�
 
 本机钥匙串中有两张长期有效的自签代码签名证书。**「MiaoRight dev」**用于本地开发，构建脚本默认检测并使用它；**「MiaoRight Release」**只用于 GitHub 发布，通过 Actions Secrets 导入 CI 临时钥匙串。两张证书和 Bundle ID 都必须保持稳定;
 签名指定 `--identifier com.miaoright.app`,DR 为「证书哈希」,**跨重建稳定**,
-因此 TCC 授权(如 App Group 访问)一次授权永久有效,不会因重编译反复弹窗。
+这有助于系统识别重建后的同一应用。macOS 15 起，App Group 数据保护另有团队签名或配置描述文件要求，自签名构建可能反复收到应用数据授权提示。
 
 - 证书丢失/换机:按 `MACOS_DEV_SIGNING.md` 第 1-2 步重建并信任(需用户级 codeSign 信任)
 - 证书不在时脚本自动回退 ad-hoc(每次重建需重新授权,不推荐)
