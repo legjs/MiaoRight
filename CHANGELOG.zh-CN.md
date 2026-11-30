@@ -4,7 +4,12 @@
 
 格式遵循 [Keep a Changelog 1.1.0](https://keepachangelog.com/zh-CN/1.1.0/)，版本号遵循 [语义化版本](https://semver.org/lang/zh-CN/)。English version: [CHANGELOG.md](CHANGELOG.md)。
 
-## [未发布]
+## [0.1.12] - 2026-12-01
+
+### 修复
+
+- 访达右键菜单图标改为按当前外观渲染，深色模式下显示白色图标。
+
 
 ## [0.1.11] - 2026-11-30
 

@@ -4,7 +4,12 @@ All notable changes to MiaoRight are documented in this file.
 
 The format follows [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/), and this project uses [Semantic Versioning](https://semver.org/). 简体中文版见 [CHANGELOG.zh-CN.md](CHANGELOG.zh-CN.md)。
 
-## [Unreleased]
+## [0.1.12] - 2026-12-01
+
+### Fixed
+
+- Finder context-menu icons now render with the active appearance label color; dark mode shows white icons.
+
 
 ## [0.1.11] - 2026-11-30
 
