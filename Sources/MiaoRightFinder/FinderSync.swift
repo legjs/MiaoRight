@@ -37,6 +37,8 @@ class FinderSync: FIFinderSync {
     /// Scripts available for current menu
     private var currentScripts: [ExtensionScript] = []
 
+    private var menuNeedsRebuild = false
+
     private var scriptsFileURL: URL {
         guard let containerURL = AppGroup.containerURL else {
             let appSupport = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first!
@@ -81,6 +83,13 @@ class FinderSync: FIFinderSync {
             object: nil
         )
 
+        DistributedNotificationCenter.default().addObserver(
+            self,
+            selector: #selector(interfaceThemeDidChange),
+            name: NSNotification.Name("AppleInterfaceThemeChangedNotification"),
+            object: nil
+        )
+
     }
 
     deinit {
@@ -93,6 +102,11 @@ class FinderSync: FIFinderSync {
         reloadMonitoredFolders()
     }
 
+    @objc private func interfaceThemeDidChange() {
+        // menu(for:) rebuilds on every open; the flag only records the change
+        // for diagnostics so cached colors are never reused.
+        menuNeedsRebuild = true
+    }
 
     private func reloadMonitoredFolders() {
         let urls = Set(MonitoredFolders.monitoredURLs())
@@ -104,6 +118,7 @@ class FinderSync: FIFinderSync {
 
     override func menu(for menuKind: FIMenuKind) -> NSMenu {
         logger.info("menu(for:) called with menuKind: \(String(describing: menuKind))")
+        menuNeedsRebuild = false
         let menu = NSMenu(title: "妙右")
         // 显式控制启用状态:「粘贴」需按剪切状态灰显;分组标题保持不可点
         menu.autoenablesItems = false
@@ -358,13 +373,21 @@ class FinderSync: FIFinderSync {
         return categories
     }
 
-    /// Finder renders menu images as templates. Keep the symbol as a template so
-    /// macOS switches it between the light and dark menu text colors.
+    /// Finder sync extensions do not get AppKit template recoloring, so render
+    /// the symbol in the color Finder uses for menu text right now.
     private func tintedSFSymbol(name: String, accessibilityDescription: String?) -> NSImage? {
-        guard let image = NSImage(systemSymbolName: name, accessibilityDescription: accessibilityDescription) else {
+        guard let symbol = NSImage(systemSymbolName: name, accessibilityDescription: accessibilityDescription) else {
             return nil
         }
-        image.isTemplate = true
+        let dark = NSApp.effectiveAppearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
+        let color = dark ? NSColor.white : NSColor.black
+        let configured = symbol.withSymbolConfiguration(.init(paletteColors: [color])) ?? symbol
+        let size = NSSize(width: 16, height: 16)
+        let image = NSImage(size: size, flipped: false) { rect in
+            configured.draw(in: rect, from: NSRect.zero, operation: NSCompositingOperation.sourceOver, fraction: 1.0)
+            return true
+        }
+        image.isTemplate = false
         return image
     }
 }
