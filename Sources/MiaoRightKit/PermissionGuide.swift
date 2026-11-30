@@ -1,6 +1,7 @@
 import AppKit
 import Combine
 import CoreGraphics
+import Darwin
 import MiaoRightShared
 import SwiftUI
 
@@ -89,6 +90,7 @@ enum SystemPermission: String, CaseIterable, Identifiable {
 struct SystemPermissionSnapshot: Sendable {
     var finder: ExtensionStatus = .disabled
     var accessibility = false
+    var accessibilityNeedsRestart = false
     var fullDiskAccess = false
 
     func merging(_ other: SystemPermissionSnapshot) -> SystemPermissionSnapshot {
@@ -104,6 +106,7 @@ struct SystemPermissionSnapshot: Sendable {
         return SystemPermissionSnapshot(
             finder: finder,
             accessibility: accessibility || other.accessibility,
+            accessibilityNeedsRestart: accessibilityNeedsRestart || other.accessibilityNeedsRestart,
             fullDiskAccess: fullDiskAccess || other.fullDiskAccess
         )
     }
@@ -122,14 +125,35 @@ enum SystemPermissionChecks {
         SystemPermission.allCases.filter { $0.isAvailableOnThisMac }
     }
 
-    static func snapshot() async -> SystemPermissionSnapshot {
+    static func snapshot(reusingFinder cachedFinder: ExtensionStatus? = nil) async -> SystemPermissionSnapshot {
         await Task.detached(priority: .utility) {
-            SystemPermissionSnapshot(
-                finder: ExtensionStatusService.checkStatus(),
-                accessibility: !AppGroup.isIsolated && AXIsProcessTrusted(),
-                fullDiskAccess: FullDiskAccessProbe.isGranted()
+            let trusted = !AppGroup.isIsolated && AXIsProcessTrusted()
+            let preflight = AppGroup.isIsolated ? true : TCCAccessProbe.isGranted("kTCCServiceAccessibility")
+            let fdaPreflight = AppGroup.isIsolated ? true : TCCAccessProbe.isGranted("kTCCServiceSystemPolicyAllFiles")
+            return SystemPermissionSnapshot(
+                finder: cachedFinder ?? ExtensionStatusService.checkStatus(),
+                accessibility: trusted,
+                accessibilityNeedsRestart: !trusted && preflight == true,
+                fullDiskAccess: fdaPreflight == true || (fdaPreflight == nil && FullDiskAccessProbe.isGranted())
             )
         }.value
+    }
+}
+
+/// Reads the live TCC decision without waiting for a process restart. The
+/// private framework is only present on macOS; callers fall back to public APIs.
+enum TCCAccessProbe {
+    private typealias Preflight = @convention(c) (CFString, CFDictionary?) -> Int
+
+    static func isGranted(_ service: String) -> Bool? {
+        guard let handle = dlopen("/System/Library/PrivateFrameworks/TCC.framework/TCC", RTLD_LAZY),
+              let symbol = dlsym(handle, "TCCAccessPreflight") else { return nil }
+        let preflight = unsafeBitCast(symbol, to: Preflight.self)
+        switch preflight(service as CFString, nil) {
+        case 0: return true
+        case 1: return false
+        default: return nil
+        }
     }
 }
 
@@ -176,11 +200,18 @@ final class PermissionStatusModel: ObservableObject {
     func start() {
         guard monitor == nil else { return }
         monitor = Task { [weak self] in
+            var cachedFinder: ExtensionStatus?
+            var lastFinderCheck = Date.distantPast
             while !Task.isCancelled {
-                let next = await SystemPermissionChecks.snapshot()
+                let refreshFinder = cachedFinder == nil || Date().timeIntervalSince(lastFinderCheck) > 5
+                let next = await SystemPermissionChecks.snapshot(reusingFinder: refreshFinder ? nil : cachedFinder)
                 guard !Task.isCancelled else { return }
+                if refreshFinder {
+                    cachedFinder = next.finder
+                    lastFinderCheck = Date()
+                }
                 self?.snapshot = next
-                try? await Task.sleep(for: .milliseconds(800))
+                try? await Task.sleep(for: .seconds(1))
             }
         }
     }
@@ -452,7 +483,14 @@ private struct PermissionGuideView: View {
     private var permissions: [SystemPermission] { SystemPermissionChecks.applicablePermissions }
     private var allGranted: Bool { permissions.allSatisfy { status.snapshot.isGranted($0) } }
     private var hasDragPermission: Bool {
-        permissions.contains { $0.supportsDrag && !status.snapshot.isGranted($0) }
+        permissions.contains { permission in
+            permission.supportsDrag && !status.snapshot.isGranted(permission)
+                && !(permission == .accessibility && status.snapshot.accessibilityNeedsRestart)
+        }
+    }
+
+    private func needsRestart(_ permission: SystemPermission) -> Bool {
+        permission == .accessibility && status.snapshot.accessibilityNeedsRestart
     }
 
     var body: some View {
@@ -523,7 +561,9 @@ private struct PermissionGuideView: View {
                                 .background(Color.secondary.opacity(0.12), in: Capsule())
                         }
                     }
-                    Text(status.snapshot.isGranted(permission) ? permission.instruction : permission.summary)
+                    Text(needsRestart(permission)
+                        ? L10n.text("已授权，重启妙右后即可直接粘贴。", "Authorized. Reopen MiaoRight to use direct paste.")
+                        : (status.snapshot.isGranted(permission) ? permission.instruction : permission.summary))
                         .font(.system(size: 11))
                         .foregroundStyle(.secondary)
                         .fixedSize(horizontal: false, vertical: true)
@@ -531,19 +571,35 @@ private struct PermissionGuideView: View {
                 Spacer(minLength: 8)
                 statusControl(permission)
             }
-            if permission.supportsDrag, !status.snapshot.isGranted(permission) {
+            if permission.supportsDrag, !status.snapshot.isGranted(permission), !needsRestart(permission) {
                 HStack(spacing: 12) {
                     AppBundleDragIcon(appURL: appURL)
                         .frame(width: 76, height: 76)
                         .shadow(color: .black.opacity(0.16), radius: 5, y: 2)
                         .accessibilityLabel(L10n.text("拖拽妙右应用图标", "Drag the MiaoRight app icon"))
                     DragArrowIndicator(direction: status.arrowDirection)
-                    Text(permission == .accessibility
-                        ? L10n.text("按住图标拖到「辅助功能」列表", "Drag the icon into the Accessibility list")
-                        : L10n.text("按住图标拖到「完整磁盘访问权限」列表", "Drag the icon into the Full Disk Access list"))
-                        .font(.system(size: 10))
-                        .foregroundStyle(.secondary)
-                        .fixedSize(horizontal: false, vertical: true)
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text(permission == .accessibility
+                            ? L10n.text("按住图标拖到「辅助功能」列表", "Drag the icon into the Accessibility list")
+                            : L10n.text("按住图标拖到「完整磁盘访问权限」列表", "Drag the icon into the Full Disk Access list"))
+                            .font(.system(size: 10)).foregroundStyle(.secondary)
+                        Text(appURL.path).font(.system(size: 9)).foregroundStyle(.tertiary)
+                            .lineLimit(1).truncationMode(.middle).textSelection(.enabled)
+                    }.fixedSize(horizontal: false, vertical: true)
+                }
+                .padding(.leading, 30)
+            }
+            if permission == .fullDiskAccess, !status.snapshot.isGranted(permission) {
+                HStack(alignment: .firstTextBaseline, spacing: 8) {
+                    Text(L10n.text(
+                        "如果列表里已有同名的妙右，请确认它指向下面这个路径；旧副本不会共享授权。",
+                        "If a MiaoRight entry already exists, make sure it points to the path below. Older copies do not share the grant."
+                    ))
+                    .font(.system(size: 10)).foregroundStyle(.tertiary)
+                    .fixedSize(horizontal: false, vertical: true)
+                    Button(L10n.text("在访达中显示", "Show in Finder")) {
+                        NSWorkspace.shared.activateFileViewerSelecting([appURL])
+                    }.controlSize(.mini).fixedSize()
                 }
                 .padding(.leading, 30)
             }
@@ -574,6 +630,9 @@ private struct PermissionGuideView: View {
             }
             .controlSize(.small)
             .fixedSize()
+        } else if needsRestart(permission) {
+            Button(L10n.text("重启妙右", "Reopen MiaoRight")) { PermissionGuide.shared.reopenApp() }
+                .controlSize(.small).fixedSize()
         } else if status.snapshot.isGranted(permission) {
             Label(L10n.text("已授权", "Authorized"), systemImage: "checkmark.circle.fill")
                 .font(.system(size: 11, weight: .medium))

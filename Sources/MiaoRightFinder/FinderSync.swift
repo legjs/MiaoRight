@@ -224,18 +224,6 @@ class FinderSync: FIFinderSync {
         return menu
     }
 
-    private func colorFromHex(_ hex: String) -> CGColor {
-        var value: UInt64 = 0
-        var hexString = hex
-        if hexString.hasPrefix("#") { hexString.removeFirst() }
-        Scanner(string: hexString).scanHexInt64(&value)
-        return CGColor(
-            srgbRed: CGFloat((value >> 16) & 0xFF) / 255.0,
-            green: CGFloat((value >> 8) & 0xFF) / 255.0,
-            blue: CGFloat(value & 0xFF) / 255.0,
-            alpha: 1
-        )
-    }
 
 
     /// Build a script menu item. The `.tag` MUST equal the script's index in
@@ -370,26 +358,14 @@ class FinderSync: FIFinderSync {
         return categories
     }
 
-    /// Render an SF Symbol as a tinted bitmap image.
-    /// Finder forces template rendering on NSMenuItem images, so we rasterize
-    /// with a palette color configuration to produce a non-template bitmap.
+    /// Finder renders menu images as templates. Keep the symbol as a template so
+    /// macOS switches it between the light and dark menu text colors.
     private func tintedSFSymbol(name: String, accessibilityDescription: String?) -> NSImage? {
-        guard let symbol = NSImage(systemSymbolName: name, accessibilityDescription: accessibilityDescription) else {
+        guard let image = NSImage(systemSymbolName: name, accessibilityDescription: accessibilityDescription) else {
             return nil
         }
-
-        // Apply palette color so the symbol renders with a specific color
-        let config = NSImage.SymbolConfiguration(paletteColors: [.controlAccentColor])
-        guard let colored = symbol.withSymbolConfiguration(config) else { return nil }
-
-        // Rasterize into a bitmap so Finder cannot re-template it
-        let size = NSSize(width: 16, height: 16)
-        let bitmap = NSImage(size: size, flipped: false) { rect in
-            colored.draw(in: rect, from: .zero, operation: .sourceOver, fraction: 1.0)
-            return true
-        }
-        bitmap.isTemplate = false
-        return bitmap
+        image.isTemplate = true
+        return image
     }
 }
 

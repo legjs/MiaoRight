@@ -10,6 +10,7 @@ struct SettingsView: View {
     @State private var history = ClipboardHistoryService.shared
     @State private var status: ExtensionStatus?
     @State private var authorized = AutoPaste.isAuthorized()
+    @State private var accessibilityNeedsRestart = false
     @State private var appearance = AppearanceManager.current
     @State private var loginState = AppPolicies.loginItemState()
     @State private var loginError: String?
@@ -73,9 +74,15 @@ struct SettingsView: View {
             if !authorized {
                 HStack(alignment: .top, spacing: 9) {
                     Image(systemName: "info.circle").foregroundStyle(.secondary)
-                    Text(L10n.text("直接粘贴需要辅助功能权限。仍可从面板复制后按 ⌘V。", "Direct paste needs Accessibility permission. You can still copy from the panel and press ⌘V.")).font(.system(size: 12)).foregroundStyle(.secondary)
+                    Text(accessibilityNeedsRestart
+                        ? L10n.text("辅助功能已开启，重启妙右后即可直接粘贴。", "Accessibility is enabled. Reopen MiaoRight to use direct paste.")
+                        : L10n.text("直接粘贴需要辅助功能权限。仍可从面板复制后按 ⌘V。", "Direct paste needs Accessibility permission. You can still copy from the panel and press ⌘V."))
+                        .font(.system(size: 12)).foregroundStyle(.secondary)
                     Spacer(minLength: 8)
-                    Button(L10n.text("去授权", "Authorize")) { AutoPaste.openAuthorizationSettings() }.controlSize(.small)
+                    Button(accessibilityNeedsRestart ? L10n.text("重启妙右", "Reopen") : L10n.text("去授权", "Authorize")) {
+                        if accessibilityNeedsRestart { PermissionGuide.shared.reopenApp() }
+                        else { AutoPaste.openAuthorizationSettings() }
+                    }.controlSize(.small)
                 }.padding(.vertical, 13)
             }
             PreferenceRow(title: L10n.text("历史保留时间", "Keep History For"), icon: "calendar", detail: L10n.text("超出保留时间的记录会自动清除", "Older records are removed automatically")) {
@@ -262,9 +269,9 @@ struct SettingsView: View {
     }
 
     private var accessibilityDetail: String {
-        authorized
-            ? L10n.text("已授权，可从剪贴板面板直接粘贴。", "Authorized. Paste directly from the clipboard panel.")
-            : L10n.text("可选。未授权时先从面板复制，再按 ⌘V。", "Optional. Copy from the panel, then press ⌘V.")
+        if authorized { return L10n.text("已授权，可从剪贴板面板直接粘贴。", "Authorized. Paste directly from the clipboard panel.") }
+        if accessibilityNeedsRestart { return L10n.text("已在系统中开启，重启妙右后生效。", "Enabled in System Settings; reopen MiaoRight to apply.") }
+        return L10n.text("可选。未授权时先从面板复制，再按 ⌘V。", "Optional. Copy from the panel, then press ⌘V.")
     }
 
     private var fullDiskAccessDetail: String {
@@ -285,6 +292,8 @@ struct SettingsView: View {
     private func permissionControl(for permission: SystemPermission, granted: Bool) -> some View {
         if granted {
             grantedBadge
+        } else if permission == .accessibility && accessibilityNeedsRestart {
+            Button(L10n.text("重启妙右", "Reopen MiaoRight")) { PermissionGuide.shared.reopenApp() }
         } else {
             Button(L10n.text("去授权…", "Authorize…")) { PermissionGuide.shared.show(focus: permission) }
         }
@@ -353,7 +362,10 @@ struct SettingsView: View {
     }
     private func refresh() async {
         authorized = AutoPaste.isAuthorized()
-        fullDiskAccess = FullDiskAccessProbe.isGranted()
+        accessibilityNeedsRestart = !authorized && !AppGroup.isIsolated
+            && TCCAccessProbe.isGranted("kTCCServiceAccessibility") == true
+        fullDiskAccess = TCCAccessProbe.isGranted("kTCCServiceSystemPolicyAllFiles") == true
+            || FullDiskAccessProbe.isGranted()
         folders.refresh()
         loginState = AppPolicies.loginItemState()
         status = await Task.detached(priority: .utility) { ExtensionStatusService.checkStatus() }.value
