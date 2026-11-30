@@ -6,9 +6,21 @@ The format follows [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/
 
 ## [Unreleased]
 
+## [0.1.11] - 2026-11-30
+
 ### Added
 
-- Added Dufs-based LAN web sharing with Finder integration, group-based account access, per-item anonymous grants, independent upload, overwrite, and delete permissions, inline browser previews for supported file types,.
+- Added Dufs-based LAN web sharing with Finder actions, user groups, per-item anonymous grants, and independent Read, Upload, Overwrite, and Delete permissions.
+- Supported files such as images, PDF, text, audio, and video now open directly in the browser; HTML, scripts, and SVG remain downloads.
+
+### Changed
+
+- Permission status now reads live TCC decisions, explains when Accessibility needs a relaunch, and polls with cached Finder status to avoid repeated helper processes.
+- LAN sharing follows the same network interface when its DHCP address changes and resumes after the network returns.
+
+### Fixed
+
+- Finder context-menu icons now use template images so they remain readable in dark mode.
 
 ## [0.1.10] - 2026-11-30
 

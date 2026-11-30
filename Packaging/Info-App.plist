@@ -24,9 +24,9 @@
 	<key>CFBundlePackageType</key>
 	<string>APPL</string>
 	<key>CFBundleShortVersionString</key>
-	<string>0.1.10</string>
+	<string>0.1.11</string>
 	<key>CFBundleVersion</key>
-	<string>111</string>
+	<string>112</string>
 	<key>LSApplicationCategoryType</key>
 	<string>public.app-category.utilities</string>
 	<key>LSMinimumSystemVersion</key>
@@ -35,12 +35,12 @@
 	<string>caa0c3b678a217e14206af09ee216b57d4ddda16</string>
 	<key>MiaoRightUpdateRepository</key>
 	<string>legjs/MiaoRight</string>
-	<key>NSLocalNetworkUsageDescription</key>
-	<string>Share selected files with devices on your local network.</string>
 	<key>NSAppleEventsUsageDescription</key>
 	<string>妙右 需要向你选择的动作提供自动化能力(例如调用 Finder、通知等)。</string>
 	<key>NSHumanReadableCopyright</key>
 	<string>Copyright © 2026 legjs and MiaoRight contributors. MIT License.</string>
+	<key>NSLocalNetworkUsageDescription</key>
+	<string>Share selected files with devices on your local network.</string>
 	<key>NSPrincipalClass</key>
 	<string>NSApplication</string>
 	<key>UIPrefersShowingLanguageSettings</key>
