@@ -3,8 +3,8 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>MiaoRight — Finder actions and clipboard, right where you need them</title>
-<meta name="description" content="MiaoRight puts everyday file actions in Finder's context menu, plus a clipboard history and an encrypted vault for your Mac. For macOS 14 and later.">
+<title>MiaoRight — Finder actions, clipboard, and LAN sharing</title>
+<meta name="description" content="MiaoRight puts everyday file actions in Finder's context menu, plus clipboard history, an encrypted vault, and LAN web sharing for your Mac. For macOS 14 and later.">
 <link rel="stylesheet" href="../style.css">
 
 </head>
@@ -18,6 +18,7 @@
     </a>
     <nav aria-label="Main navigation">
       <a href="#menu">Features</a>
+      <a href="#sharing">Sharing</a>
       <a class="download-nav" href="download.html">Download</a>
       <a href="https://github.com/legjs/MiaoRight" target="_blank" rel="noopener noreferrer">GitHub</a>
       <a class="lang-switch" href="../index.html" hreflang="zh-CN" lang="zh-CN" aria-label="Switch to Chinese" title="Switch to Chinese">中文</a>
@@ -28,7 +29,7 @@
 <main id="top">
   <div class="hero">
     <h1>Everyday actions, right in the context menu.</h1>
-    <p class="sub">MiaoRight puts Copy Path, Open With, Open in Terminal, and Cut & Paste in Finder's context menu, and gives your Mac a clipboard history and an encrypted vault that are always one keystroke away.</p>
+    <p class="sub">MiaoRight puts Copy Path, Open With, Open in Terminal, and Cut & Paste in Finder's context menu, and gives your Mac a clipboard history, an encrypted vault, and LAN sharing for selected files.</p>
     <div class="actions">
       <a class="btn btn-primary" href="download.html">Download MiaoRight</a>
       <a class="btn btn-quiet" href="download.html#install">Install guide</a>
@@ -128,10 +129,10 @@
     <div class="wrap">
       <h2>Lock sensitive files in the vault.</h2>
       <p class="lede">Move files in from the context menu and keep them in an AES-256 encrypted disk image. Locking unmounts it, so even filenames disappear. The vault locks when idle, when the Mac sleeps, or when MiaoRight quits.</p>
-      <div class="mock finder vault-win" role="img" aria-label="MiaoRight Vault page with four navigation tabs, an unlocked state, a list of files, and a lock button">
+      <div class="mock finder vault-win" role="img" aria-label="MiaoRight Vault page with five navigation tabs, an unlocked state, a list of files, and a lock button">
         <div class="traffic" aria-hidden="true"><i></i><i></i><i></i></div>
         <div class="vault-tabs" aria-hidden="true">
-          <div class="caps"><span>Context Menu</span><span>Clipboard</span><span class="on">Vault</span><span>General</span></div>
+          <div class="caps"><span>General</span><span>Context Menu</span><span>Clipboard</span><span class="on">Vault</span><span>LAN Sharing</span></div>
         </div>
         <div class="vault-body">
           <div class="vault-head">
@@ -144,6 +145,30 @@
           <div class="vault-row"><svg class="glyph" viewBox="0 0 18 18" aria-hidden="true"><circle cx="9" cy="9" r="2" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M9 3.5v2M9 12.5v2M3.5 9h2M12.5 9h2M5.2 5.2l1.4 1.4M11.4 11.4l1.4 1.4M12.8 5.2l-1.4 1.4M6.6 11.4l-1.4 1.4" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/></svg>Auto-lock after 15 minutes<span class="meta">Remember password On</span></div>
         </div>
       </div>
+    </div>
+  </section>
+
+  <section class="feature" id="sharing">
+    <div class="wrap">
+      <h2>Open a browser on the same network.</h2>
+      <p class="lede">Add files from Finder, grant groups Read, Upload, Overwrite, and Delete, and set anonymous access per item. Supported files preview in the browser; HTML, scripts, and SVG always download.</p>
+      <div class="mock finder vault-win sharing-win" role="img" aria-label="LAN Sharing page with the current address, shared items, anonymous access, and group permissions">
+        <div class="traffic" aria-hidden="true"><i></i><i></i><i></i></div>
+        <div class="vault-tabs" aria-hidden="true">
+          <div class="caps"><span>General</span><span>Context Menu</span><span>Clipboard</span><span>Vault</span><span class="on">LAN Sharing</span></div>
+        </div>
+        <div class="vault-body">
+          <div class="vault-head">
+            <div class="state">Sharing<small>192.168.1.20:8787 · Current network only</small></div>
+            <button type="button" tabindex="-1">Stop Sharing</button>
+          </div>
+          <div class="sharing-url"><span>Current IP</span><code>http://192.168.1.20:8787</code><em>Assigned by the router; reserve a fixed IP</em></div>
+          <div class="vault-row"><svg class="glyph" viewBox="0 0 18 18" aria-hidden="true"><path d="M2.5 5.5h5l1.5 2h6.5v7.5h-13z" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/></svg>Today&#39;s assets<span class="sharing-chip">Anonymous · Read</span><span class="sharing-chip">Design · Upload</span></div>
+          <div class="vault-row"><svg class="glyph" viewBox="0 0 18 18" aria-hidden="true"><rect x="2" y="2.5" width="14" height="13" rx="2.5" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M5.5 7h7M5.5 10h4.5" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>Project contract.pdf<span class="sharing-chip">Anonymous · Read</span></div>
+          <div class="vault-row"><svg class="glyph" viewBox="0 0 18 18" aria-hidden="true"><circle cx="9" cy="9" r="6.5" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M9 5.5v4l2.5 1.5" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>Browser preview<span class="meta">Images, PDF, text, audio, video</span></div>
+        </div>
+      </div>
+      <p class="sharing-note">Listens only on the selected LAN address while sharing is on. Changing permissions restarts the service and signs out current web sessions. Sharing follows the same interface when its IP changes.</p>
     </div>
   </section>
 
@@ -168,7 +193,7 @@
 <footer>
   <div class="wrap">
     <span class="mark">MiaoRight</span>
-    <p class="fine">MiaoRight — clipboard and vault data stay on this Mac. Your vault password cannot be recovered; keep it safe.</p>
+    <p class="fine">MiaoRight — clipboard and vault data stay on this Mac. LAN sharing serves only selected files over HTTP while enabled, and stops when disabled. The vault password cannot be recovered; keep it safe.</p>
     <p class="fine">© 2026 legjs and MiaoRight contributors · <a href="https://github.com/legjs/MiaoRight/blob/main/LICENSE">MIT License</a></p>
   </div>
 </footer>

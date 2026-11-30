@@ -3,8 +3,8 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>妙右 — Finder 右键菜单与剪贴板,顺手就好</title>
-<meta name="description" content="妙右把常用的文件动作放进 Finder 右键菜单,再给 Mac 一个随叫随到的剪贴板历史与加密保险箱。适用于 macOS 14 及以上。">
+<title>妙右 — Finder 右键菜单、剪贴板与局域网共享</title>
+<meta name="description" content="妙右把常用的文件动作放进 Finder 右键菜单,再给 Mac 一个随叫随到的剪贴板历史、加密保险箱与局域网网页共享。适用于 macOS 14 及以上。">
 <link rel="alternate" hreflang="zh-CN" href="https://legjs.github.io/MiaoRight/">
 <link rel="alternate" hreflang="en" href="https://legjs.github.io/MiaoRight/en/">
 <link rel="stylesheet" href="style.css">
@@ -20,6 +20,7 @@
     </a>
     <nav aria-label="主导航">
       <a href="#menu">功能</a>
+      <a href="#sharing">共享</a>
       <a class="download-nav" href="download.html">下载</a>
       <a href="https://github.com/legjs/MiaoRight" target="_blank" rel="noopener noreferrer">GitHub</a>
       <a class="lang-switch" href="en/index.html" hreflang="en" lang="en" aria-label="Switch to English" title="Switch to English"><span class="lang-full">English</span><span class="lang-short">EN</span></a>
@@ -30,7 +31,7 @@
 <main id="top">
   <div class="hero">
     <h1>常用动作，就在右键里。</h1>
-    <p class="sub">妙右把复制路径、应用、终端和剪切粘贴放进 Finder 右键菜单，再给 Mac 一个随叫随到的剪贴板历史与加密保险箱。</p>
+    <p class="sub">妙右把复制路径、应用、终端和剪切粘贴放进 Finder 右键菜单，再给 Mac 一个随叫随到的剪贴板历史与加密保险箱；需要时，还能把文件共享给同一局域网里的设备。</p>
     <div class="actions">
       <a class="btn btn-primary" href="download.html">下载妙右</a>
       <a class="btn btn-quiet" href="download.html#install">安装引导</a>
@@ -130,10 +131,10 @@
     <div class="wrap">
       <h2>敏感文件，锁进保险箱。</h2>
       <p class="lede">右键移入，AES-256 加密镜像保管；锁定即卸载，文件名也不可见。空闲、睡眠或退出妙右时自动锁定。</p>
-      <div class="mock finder vault-win" role="img" aria-label="妙右主窗口的保险箱页：顶部四个胶囊导航，已解锁状态、内容列表与锁定按钮">
+      <div class="mock finder vault-win" role="img" aria-label="妙右主窗口的保险箱页：顶部五个胶囊导航，已解锁状态、内容列表与锁定按钮">
         <div class="traffic" aria-hidden="true"><i></i><i></i><i></i></div>
         <div class="vault-tabs" aria-hidden="true">
-          <div class="caps"><span>右键菜单</span><span>剪贴板</span><span class="on">保险箱</span><span>通用</span></div>
+          <div class="caps"><span>通用</span><span>右键菜单</span><span>剪贴板</span><span class="on">保险箱</span><span>局域网共享</span></div>
         </div>
         <div class="vault-body">
           <div class="vault-head">
@@ -146,6 +147,30 @@
           <div class="vault-row"><svg class="glyph" viewBox="0 0 18 18" aria-hidden="true"><circle cx="9" cy="9" r="2" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M9 3.5v2M9 12.5v2M3.5 9h2M12.5 9h2M5.2 5.2l1.4 1.4M11.4 11.4l1.4 1.4M12.8 5.2l-1.4 1.4M6.6 11.4l-1.4 1.4" stroke="currentColor" stroke-width="1.2" stroke-linecap="round"/></svg>自动锁定 15 分钟<span class="meta">记住密码 已开启</span></div>
         </div>
       </div>
+    </div>
+  </section>
+
+  <section class="feature" id="sharing">
+    <div class="wrap">
+      <h2>同一局域网，打开浏览器就能拿文件。</h2>
+      <p class="lede">在访达右键加入共享，按用户组分配读取、上传、覆盖和删除权限，匿名访客单独设置。浏览器能显示的文件直接预览，HTML、脚本和 SVG 始终下载。</p>
+      <div class="mock finder vault-win sharing-win" role="img" aria-label="局域网共享页：当前地址、共享项目、匿名访客与用户组权限">
+        <div class="traffic" aria-hidden="true"><i></i><i></i><i></i></div>
+        <div class="vault-tabs" aria-hidden="true">
+          <div class="caps"><span>通用</span><span>右键菜单</span><span>剪贴板</span><span>保险箱</span><span class="on">局域网共享</span></div>
+        </div>
+        <div class="vault-body">
+          <div class="vault-head">
+            <div class="state">正在共享<small>192.168.1.20:8787 · 仅限当前局域网</small></div>
+            <button type="button" tabindex="-1">停止共享</button>
+          </div>
+          <div class="sharing-url"><span>当前 IP</span><code>http://192.168.1.20:8787</code><em>由路由器分配，可设置固定 IP</em></div>
+          <div class="vault-row"><svg class="glyph" viewBox="0 0 18 18" aria-hidden="true"><path d="M2.5 5.5h5l1.5 2h6.5v7.5h-13z" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/></svg>今日素材<span class="sharing-chip">匿名访客 · 只读</span><span class="sharing-chip">设计组 · 可上传</span></div>
+          <div class="vault-row"><svg class="glyph" viewBox="0 0 18 18" aria-hidden="true"><rect x="2" y="2.5" width="14" height="13" rx="2.5" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M5.5 7h7M5.5 10h4.5" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>项目合同.pdf<span class="sharing-chip">匿名访客 · 只读</span></div>
+          <div class="vault-row"><svg class="glyph" viewBox="0 0 18 18" aria-hidden="true"><circle cx="9" cy="9" r="6.5" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M9 5.5v4l2.5 1.5" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></svg>网页在线预览<span class="meta">图片、PDF、文本、音频、视频</span></div>
+        </div>
+      </div>
+      <p class="sharing-note">只在手动开启时监听所选局域网地址；修改权限会重启服务并断开当前网页会话。IP 变化时跟随同一网卡自动切换。</p>
     </div>
   </section>
 
@@ -170,7 +195,7 @@
 <footer>
   <div class="wrap">
     <span class="mark">妙右 MiaoRight</span>
-    <p class="fine">妙右 MiaoRight — 剪贴板与保险箱数据仅保存在本机；保险箱密码不参与任何找回流程，请务必牢记。</p>
+    <p class="fine">妙右 MiaoRight — 剪贴板与保险箱数据仅保存在本机；局域网共享只在手动开启时向当前局域网提供所选文件，关闭即停止。保险箱密码不参与任何找回流程，请务必牢记。</p>
     <p class="fine">© 2026 legjs 与 MiaoRight 贡献者 · <a href="https://github.com/legjs/MiaoRight/blob/main/LICENSE">MIT License</a></p>
   </div>
 </footer>
