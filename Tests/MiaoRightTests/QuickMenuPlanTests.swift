@@ -49,3 +49,47 @@ extension QuickMenuPlanTests {
         XCTAssertFalse(QuickMenuPlan.isAvailable(custom, resolveBundleID: { _ in nil }))
     }
 }
+
+
+extension QuickMenuPlanTests {
+    func testDestinationPickersRemainReachableWithoutFavoriteFolders() {
+        let copy = action("复制到…")
+        let move = action("移动到…")
+        let plan = QuickMenuPlan.sections(for: [move, copy])
+        XCTAssertEqual(plan.map(\.title), [QuickFileShortcut.Kind.copy.menuTitle, QuickFileShortcut.Kind.move.menuTitle])
+        XCTAssertEqual(plan.flatMap(\.actions).map(\.id), [copy.id, move.id])
+        XCTAssertEqual(QuickMenuPlan.title(copy), L10n.text("其他位置…", "Other Location…"))
+        XCTAssertEqual(QuickMenuPlan.title(move), L10n.text("其他位置…", "Other Location…"))
+    }
+
+    func testMultipleFavoriteFoldersKeepIndependentCopyMoveAndOtherLocations() {
+        let copy = action("复制到…"), move = action("移动到…")
+        let folders = ["/tmp/One", "/tmp/Two"]
+        let saved = QuickFileShortcut.Kind.allCases.filter { $0 != .template }.flatMap { kind in
+            folders.map { path in
+                action("Saved", content: QuickFileShortcut(kind: kind, targetPath: path, title: URL(fileURLWithPath: path).lastPathComponent).encoded())
+            }
+        }
+        let input = [action("复制路径"), copy, move] + saved
+        let plan = QuickMenuPlan.sections(for: input)
+        let rendered = plan.flatMap(\.actions)
+        XCTAssertEqual(Set(rendered.map(\.id)), Set(input.map(\.id)))
+        XCTAssertEqual(rendered.count, input.count)
+        for kind in [QuickFileShortcut.Kind.openFolder, .copy, .move] {
+            let entries = plan.first { $0.title == kind.menuTitle }!.actions
+            XCTAssertEqual(entries.compactMap { QuickFileShortcut(content: $0.content)?.targetPath }, folders)
+            if kind == .copy || kind == .move {
+                XCTAssertEqual(QuickMenuPlan.destinationPickerKind(entries.last!), kind)
+                XCTAssertEqual(entries.count, 3)
+            }
+        }
+    }
+
+    func testOnlyOpenFavoriteDoesNotHideCopyOrMovePickers() {
+        let open = action("Saved", content: QuickFileShortcut(kind: .openFolder, targetPath: "/tmp", title: "Project").encoded())
+        let copy = action("复制到…"), move = action("移动到…")
+        let plan = QuickMenuPlan.sections(for: [open, copy, move])
+        XCTAssertEqual(plan.count, 3)
+        XCTAssertEqual(plan.flatMap(\.actions).map(\.id), [open.id, copy.id, move.id])
+    }
+}

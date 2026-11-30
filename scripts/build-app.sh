@@ -78,6 +78,10 @@ mkdir -p "$APP/Contents/Resources/en.lproj" "$APP/Contents/Resources/zh-Hans.lpr
 
 cp Packaging/Info-FinderSync.plist "$APPEX/Contents/Info.plist"
 cp Packaging/Info-App.plist "$APP/Contents/Info.plist"
+if [[ "${APP##*/}" == "MiaoRightDev.app" ]]; then
+  /usr/libexec/PlistBuddy -c 'Set :CFBundleName MiaoRightDev' \
+    -c 'Set :CFBundleDisplayName MiaoRightDev' "$APP/Contents/Info.plist"
+fi
 
 # 稳定签名:本机存在「MiaoRight dev」自签证书时使用(DR 稳定,
 # 重编译后 TCC 授权持久有效);否则回退 ad-hoc(每次重建需重新授权)

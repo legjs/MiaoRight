@@ -49,7 +49,7 @@ ad-hoc 签名没有稳定证书。重新构建会改变内容签名，代码要�
 ./scripts/dev.sh release
 ```
 
-脚本会把开发签名包更新到 `/Applications/MiaoRight.app` 后启动。macOS 26 曾出现 Finder Sync 扩展在 `build/` 路径中显示已启用、但 Finder 不启动扩展进程的问题；把同一个签名包放入 `/Applications` 并重新注册后，扩展正常加载。因此本地验证 Finder 右键菜单时应使用脚本安装后的路径，不要直接用构建目录中的副本。
+脚本将开发签名包安装为 `/Applications/MiaoRightDev.app`，重新注册扩展后启动。macOS 26 曾出现 Finder Sync 扩展从构建目录登记后未加载的问题，测试右键菜单请使用脚本安装的副本。
 
 需要确认签名是否正确时运行：
 

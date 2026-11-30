@@ -1,5 +1,5 @@
 #!/bin/bash
-# Reproducible app/Finder/menu-bar artwork from the shared CoreGraphics vector source.
+# Reproducible app/Finder/menu-bar artwork from approved app artwork and the CoreGraphics menu-bar template.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 ICON_OUTPUT="${1:-Resources/Icons}"

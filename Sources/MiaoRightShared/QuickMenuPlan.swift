@@ -80,9 +80,20 @@ public enum QuickMenuPlan {
 
     public static func title(_ action: QuickMenuAction) -> String {
         if let shortcut = QuickFileShortcut(content: action.content) { return shortcut.title }
+        if destinationPickerKind(action) != nil { return L10n.text("其他位置…", "Other Location…") }
         if action.name == "复制路径" { return L10n.text("复制文件路径", "Copy File Path") }
         if action.name == ActionID.paste { return L10n.text("粘贴到此处", "Paste Here") }
         return ActionNames.name(action.name)
+    }
+
+    /// Built-in folder pickers are real actions in the same section as saved destinations.
+    /// Keeping them in the shared plan also makes the settings preview match Finder.
+    public static func destinationPickerKind(_ action: QuickMenuAction) -> QuickFileShortcut.Kind? {
+        switch action.name {
+        case "复制到…": .copy
+        case "移动到…": .move
+        default: nil
+        }
     }
 
     public static func sections(for actions: [QuickMenuAction]) -> [QuickMenuSection] {
@@ -104,10 +115,11 @@ public enum QuickMenuPlan {
         append(actions.filter { $0.name == "压缩…" }, icon: "archivebox")
         append(actions.filter { $0.name == "解压到当前文件夹" }, icon: "arrow.up.doc")
         for kind in QuickFileShortcut.Kind.allCases {
-            append(actions.filter { QuickFileShortcut(content: $0.content)?.kind == kind }, title: kind.menuTitle, icon: kind.icon)
+            let shortcuts = actions.filter { QuickFileShortcut(content: $0.content)?.kind == kind }
+            let pickers = actions.filter { destinationPickerKind($0) == kind }
+            append(shortcuts + pickers, title: kind.menuTitle, icon: kind.icon)
         }
-        let destinationNames = Set(["移动到…", "复制到…"])
-        append(actions.filter { !consumed.contains($0.id) && !destinationNames.contains($0.name) },
+        append(actions.filter { !consumed.contains($0.id) },
                title: L10n.text("更多操作", "More Actions"), icon: "ellipsis.circle")
         return result
     }

@@ -3,7 +3,7 @@ import Foundation
 import ImageIO
 import UniformTypeIdentifiers
 
-// 原创矢量源：菜单面板 + 光标，逐尺寸渲染并自动导出标准 macOS 图标。
+// App/Finder: approved Concept G artwork. Menu bar: original vector template.
 let destination = URL(fileURLWithPath: CommandLine.arguments[1], isDirectory: true)
 try FileManager.default.createDirectory(at: destination, withIntermediateDirectories: true)
 
@@ -24,7 +24,9 @@ func render(pixels: Int, logicalSize: CGFloat = 1024, draw: (CGContext) -> Void)
 }
 func save(_ image: CGImage, to url: URL) throws {
     guard let writer = CGImageDestinationCreateWithURL(url as CFURL, UTType.png.identifier as CFString, 1, nil) else { throw NSError(domain: "Icons", code: 2) }
-    let origin = "Origin: original MiaoRight menu-and-cursor vector artwork in Packaging/Icons/GenerateIcons.swift. Rendered with CoreGraphics; no sourced or AI-generated imagery."
+    let origin = url.lastPathComponent.hasPrefix("MenuBarTemplate")
+        ? "Origin: original MiaoRight cat-mouse menu-bar vector artwork in Packaging/Icons/GenerateIcons.swift. Rendered with CoreGraphics; no sourced or AI-generated imagery."
+        : "Origin: MiaoRight Concept G app artwork generated with OpenAI image generation and approved by the user; menu-bar template rendered from original CoreGraphics vectors. Sources in Packaging/Icons/."
     let metadata: [CFString: Any] = [kCGImagePropertyPNGDictionary: [kCGImagePropertyPNGDescription: origin]]
     CGImageDestinationAddImage(writer, image, metadata as CFDictionary)
     guard CGImageDestinationFinalize(writer) else { throw NSError(domain: "Icons", code: 3) }
@@ -45,52 +47,54 @@ func save(_ image: CGImage, to url: URL) throws {
     png.insert(contentsOf: chunk, at: png.count - 12)
     try png.write(to: url, options: .atomic)
 }
-func cursor() -> CGPath {
-    let path = CGMutablePath()
-    path.move(to: CGPoint(x: 520, y: 436))
-    for point in [CGPoint(x: 520, y: 774), CGPoint(x: 608, y: 690), CGPoint(x: 672, y: 816), CGPoint(x: 744, y: 780), CGPoint(x: 678, y: 658), CGPoint(x: 800, y: 650)] { path.addLine(to: point) }
-    path.closeSubpath()
-    return path
+// Approved artwork with a transparent exterior, preserved in the repository.
+let artworkURL = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
+    .appendingPathComponent("Artwork/AppIcon.png")
+guard let source = CGImageSourceCreateWithURL(artworkURL as CFURL, nil),
+      let normalizedArtwork = CGImageSourceCreateImageAtIndex(source, 0, nil) else {
+    fatalError("Missing approved Concept G artwork")
 }
 func drawApp(_ context: CGContext) {
-    let tile = rounded(CGRect(x: 80, y: 80, width: 864, height: 864), 192)
+    // The master already includes the macOS icon safe area.
     context.saveGState()
-    context.setShadow(offset: CGSize(width: 0, height: 14), blur: 25, color: CGColor(gray: 0, alpha: 0.18))
-    context.setFillColor(CGColor(srgbRed: 0.10, green: 0.37, blue: 0.84, alpha: 1))
-    context.addPath(tile); context.fillPath()
+    context.translateBy(x: 0, y: 1024); context.scaleBy(x: 1, y: -1)
+    context.draw(normalizedArtwork, in: CGRect(x: 0, y: 0, width: 1024, height: 1024))
     context.restoreGState()
-    context.saveGState(); context.addPath(tile); context.clip()
-    let colors = [CGColor(srgbRed: 0.23, green: 0.63, blue: 1, alpha: 1), CGColor(srgbRed: 0.035, green: 0.28, blue: 0.79, alpha: 1)]
-    let gradient = CGGradient(colorsSpace: CGColorSpace(name: CGColorSpace.sRGB)!, colors: colors as CFArray, locations: [0, 1])!
-    context.drawLinearGradient(gradient, start: CGPoint(x: 240, y: 80), end: CGPoint(x: 780, y: 944), options: [])
-    context.restoreGState()
-    context.addPath(tile); context.setStrokeColor(CGColor(gray: 1, alpha: 0.30)); context.setLineWidth(2); context.strokePath()
-    context.saveGState()
-    context.setShadow(offset: CGSize(width: 0, height: 10), blur: 22, color: CGColor(gray: 0, alpha: 0.14))
-    context.addPath(rounded(CGRect(x: 244, y: 228, width: 476, height: 402), 66))
-    context.setFillColor(CGColor(gray: 1, alpha: 0.97)); context.fillPath(); context.restoreGState()
-    context.setFillColor(CGColor(srgbRed: 0.12, green: 0.40, blue: 0.80, alpha: 0.95))
-    for (y, width) in [(CGFloat(320), CGFloat(266)), (CGFloat(406), CGFloat(208)), (CGFloat(492), CGFloat(144))] {
-        context.addPath(rounded(CGRect(x: 324, y: y, width: width, height: 30), 15)); context.fillPath()
-    }
-    context.saveGState()
-    context.setShadow(offset: CGSize(width: 0, height: 8), blur: 14, color: CGColor(gray: 0, alpha: 0.20))
-    context.addPath(cursor()); context.setLineJoin(.round); context.setLineWidth(30)
-    context.setStrokeColor(CGColor(gray: 1, alpha: 1)); context.setFillColor(CGColor(srgbRed: 0.10, green: 0.32, blue: 0.72, alpha: 1))
-    context.drawPath(using: .fillStroke); context.restoreGState()
 }
 func drawTemplate(_ context: CGContext) {
-    context.setLineWidth(1.5); context.setStrokeColor(CGColor(gray: 0, alpha: 1))
-    context.addPath(rounded(CGRect(x: 1.5, y: 2, width: 11.5, height: 11), 2)); context.strokePath()
-    context.setLineCap(.round)
-    for y in [CGFloat(5), CGFloat(8)] {
-        context.move(to: CGPoint(x: 4.5, y: y)); context.addLine(to: CGPoint(x: 9.5, y: y)); context.strokePath()
-    }
-    let pointer = CGMutablePath(); pointer.move(to: CGPoint(x: 10, y: 8))
-    for point in [CGPoint(x: 10, y: 16), CGPoint(x: 12, y: 14), CGPoint(x: 14, y: 17), CGPoint(x: 15.5, y: 16), CGPoint(x: 13.5, y: 13), CGPoint(x: 17, y: 13)] { pointer.addLine(to: point) }
-    pointer.closeSubpath()
-    context.setBlendMode(.clear); context.setLineWidth(2); context.addPath(pointer); context.strokePath()
-    context.setBlendMode(.normal); context.setFillColor(CGColor(gray: 0, alpha: 1)); context.addPath(pointer); context.fillPath()
+    // Optical simplification of Concept G for an 18 pt macOS template image.
+    context.setFillColor(CGColor(gray: 0, alpha: 1))
+    context.setStrokeColor(CGColor(gray: 0, alpha: 1))
+    context.setLineJoin(.round); context.setLineCap(.round)
+    let body = CGMutablePath()
+    body.move(to: CGPoint(x: 3, y: 8.5))
+    body.addLine(to: CGPoint(x: 15, y: 8.5))
+    body.addLine(to: CGPoint(x: 15, y: 11))
+    body.addCurve(to: CGPoint(x: 9, y: 17), control1: CGPoint(x: 15, y: 14.5), control2: CGPoint(x: 12.5, y: 17))
+    body.addCurve(to: CGPoint(x: 3, y: 11), control1: CGPoint(x: 5.5, y: 17), control2: CGPoint(x: 3, y: 14.5))
+    body.closeSubpath(); context.addPath(body); context.fillPath()
+    let left = CGMutablePath()
+    left.move(to: CGPoint(x: 3, y: 7))
+    left.addLine(to: CGPoint(x: 3.5, y: 1.5))
+    left.addQuadCurve(to: CGPoint(x: 4.4, y: 1.1), control: CGPoint(x: 3.6, y: 0.5))
+    left.addLine(to: CGPoint(x: 7, y: 3))
+    left.addLine(to: CGPoint(x: 8.25, y: 3))
+    left.addLine(to: CGPoint(x: 8.25, y: 7))
+    left.closeSubpath(); context.addPath(left); context.fillPath()
+    let right = CGMutablePath()
+    right.move(to: CGPoint(x: 9.75, y: 5))
+    right.addLine(to: CGPoint(x: 9.75, y: 3))
+    right.addLine(to: CGPoint(x: 11, y: 3))
+    right.addLine(to: CGPoint(x: 13.6, y: 1.1))
+    right.addQuadCurve(to: CGPoint(x: 14.5, y: 1.5), control: CGPoint(x: 14.4, y: 0.5))
+    right.addLine(to: CGPoint(x: 15, y: 7))
+    right.addLine(to: CGPoint(x: 11, y: 7))
+    context.setLineWidth(1.3); context.addPath(right); context.strokePath()
+    // Clear surround keeps the scroll wheel legible at native menu-bar size.
+    context.setBlendMode(.clear)
+    context.addPath(rounded(CGRect(x: 7, y: 5, width: 4, height: 6), 2)); context.fillPath()
+    context.setBlendMode(.normal)
+    context.addPath(rounded(CGRect(x: 8.25, y: 6, width: 1.5, height: 4), 0.75)); context.fillPath()
 }
 for name in ["AppIcon", "FinderIcon"] {
     let iconset = destination.appendingPathComponent(name + ".iconset", isDirectory: true)
@@ -107,4 +111,4 @@ for scale in [1, 2] {
     try save(try render(pixels: 18 * scale, logicalSize: 18, draw: drawTemplate),
              to: destination.appendingPathComponent("MenuBarTemplate\(scale == 2 ? "@2x" : "").png"))
 }
-print("Exported menu-and-cursor AppIcon/FinderIcon sizes and 18/36 px menu bar templates.")
+print("Exported approved Concept G AppIcon/FinderIcon sizes and 18/36 px menu bar templates.")

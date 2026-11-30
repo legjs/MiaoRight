@@ -21,8 +21,7 @@ struct SettingsView: View {
     @State private var maxItems = ClipboardStore.maxItems
     @State private var confirmingClear = false
     @State private var error: String?
-    @State private var checkingFinderStatus = false
-    @State private var finderCheckMessage: String?
+    @State private var fullDiskAccess = false
     @AppStorage(AppPreferences.showActionNotificationsKey) private var showNotifications = true
     @AppStorage(ClipboardHistoryService.autoPasteKey) private var autoPaste = true
     @AppStorage(SharedDefaults.showOpenMainWindowMenuItemKey, store: SharedDefaults.userDefaults) private var showSettingsItem = true
@@ -114,6 +113,7 @@ struct SettingsView: View {
         VStack(alignment: .leading, spacing: 0) {
             PreferenceHeader(title: L10n.text("通用", "General"), subtitle: L10n.text("设置一次，之后随手使用。", "Set it up once, then keep it close at hand."))
             setupChecklist
+            systemPermissions
             PreferenceRow(title: L10n.text("登录时启动", "Launch at Login"), icon: "power", detail: loginDetail) {
                 Toggle(L10n.text("登录时启动", "Launch at Login"), isOn: Binding(get: { loginState.isRequested }, set: { setLoginEnabled($0) }))
                     .labelsHidden().toggleStyle(.switch)
@@ -161,28 +161,6 @@ struct SettingsView: View {
                     if folders.folders.isEmpty { Text(L10n.text("添加文件夹后，右键菜单才会在其中出现。", "Add a folder so its context menu can show your actions.")).font(.system(size: 12)).foregroundStyle(.secondary) }
                 }.padding(.vertical, 14)
             }
-            PreferenceRow(title: L10n.text("Finder 扩展", "Finder Extension"), icon: "puzzlepiece.extension", detail: extensionDetail) {
-                Button(L10n.text("系统设置…", "System Settings…")) { openExtensions() }
-            }
-            HStack {
-                Button(checkingFinderStatus ? L10n.text("正在检查…", "Checking…") : L10n.text("重新检查右键菜单", "Check Finder Menu")) {
-                    Task { await recheckFinderMenu() }
-                }
-                    .buttonStyle(.borderless)
-                    .disabled(checkingFinderStatus)
-                    .help(L10n.text("重新检查访达是否已加载妙右右键扩展，不会联网。", "Check whether Finder has loaded the MiaoRight extension. This does not use the network."))
-                if status == .enabledNotRunning {
-                    Button(L10n.text("打开 Finder", "Open Finder")) { NSWorkspace.shared.open(FileManager.default.homeDirectoryForCurrentUser) }.buttonStyle(.borderless)
-                }
-            }.font(.system(size: 12)).padding(.top, 12)
-            if let finderCheckMessage {
-                HStack(alignment: .top, spacing: 7) {
-                    Image(systemName: finderCheckIcon).foregroundStyle(finderCheckColor)
-                    Text(finderCheckMessage).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
-                }
-                .font(.system(size: 11))
-                .padding(.top, 8)
-            }
             DisclosureGroup(L10n.text("其他程序的右键菜单", "Other Apps’ Context Menus")) {
                 ExtensionsManagementView()
             }.disclosureGroupStyle(PreferenceDisclosureStyle(icon: "puzzlepiece.extension", summary: L10n.text("管理其他 App 添加的菜单项", "Manage menu items added by other apps"))).padding(.top, 20)
@@ -219,48 +197,113 @@ struct SettingsView: View {
         }
     }
 
+    private var systemPermissions: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            HStack(alignment: .firstTextBaseline) {
+                Text(L10n.text("系统权限", "System Permissions"))
+                    .font(.system(size: 13, weight: .semibold))
+                    .accessibilityAddTraits(.isHeader)
+                Spacer(minLength: 8)
+                if permissionsReady {
+                    Label(L10n.text("全部已就绪", "All Set"), systemImage: "checkmark.circle.fill")
+                        .font(.system(size: 11, weight: .medium))
+                        .foregroundStyle(.green)
+                }
+            }
+            .padding(.top, 4)
+
+            PreferenceRow(title: L10n.text("Finder 右键菜单", "Finder Menu"), icon: "cursorarrow.click", detail: finderPermissionDetail) {
+                finderPermissionControl
+            }
+            PreferenceRow(title: L10n.text("直接粘贴", "Direct Paste"), icon: "hand.raised", detail: accessibilityDetail) {
+                permissionControl(for: .accessibility, granted: authorized)
+            }
+            if #available(macOS 15, *) {
+                PreferenceRow(title: L10n.text("完整磁盘访问权限", "Full Disk Access"), icon: "lock.shield", detail: fullDiskAccessDetail) {
+                    permissionControl(for: .fullDiskAccess, granted: fullDiskAccess)
+                }
+            }
+        }
+        .padding(.bottom, 14)
+    }
+
+    private var permissionsReady: Bool {
+        guard status == .active, authorized else { return false }
+        if #available(macOS 15, *) { return fullDiskAccess }
+        return true
+    }
+
+    private var finderPermissionDetail: String {
+        switch status {
+        case .active:
+            L10n.text("已授权，访达右键菜单可以直接使用。", "Authorized. The Finder menu is ready.")
+        case .enabledNotRunning:
+            L10n.text("已启用，点「重启访达」后就绪。", "Enabled. Reload Finder to finish.")
+        case .disabled:
+            L10n.text("必需。没有它，访达里不会出现妙右右键菜单。", "Required. Without it, the MiaoRight menu never appears in Finder.")
+        case nil:
+            L10n.text("正在检查…", "Checking…")
+        }
+    }
+
+    @ViewBuilder
+    private var finderPermissionControl: some View {
+        switch status {
+        case .active:
+            grantedBadge
+        case .enabledNotRunning:
+            HStack(spacing: 8) {
+                grantedBadge
+                Button(L10n.text("重启访达", "Reload Finder")) { FinderControl.restartFinder() }
+            }
+        case .disabled, .none:
+            Button(L10n.text("去授权…", "Authorize…")) { PermissionGuide.shared.show(focus: .finderExtension) }
+        }
+    }
+
+    private var accessibilityDetail: String {
+        authorized
+            ? L10n.text("已授权，可从剪贴板面板直接粘贴。", "Authorized. Paste directly from the clipboard panel.")
+            : L10n.text("可选。未授权时先从面板复制，再按 ⌘V。", "Optional. Copy from the panel, then press ⌘V.")
+    }
+
+    private var fullDiskAccessDetail: String {
+        fullDiskAccess
+            ? L10n.text("已授权，访达操作不会再反复询问访问其他 App 的数据。", "Authorized. Finder actions no longer repeatedly ask for other apps’ data.")
+            : L10n.text("可选。用于避免访达操作反复询问访问其他 App 的数据。", "Optional. Stops Finder actions from repeatedly asking for other apps’ data.")
+    }
+
+    private var grantedBadge: some View {
+        Label(L10n.text("已授权", "Authorized"), systemImage: "checkmark.circle.fill")
+            .font(.system(size: 11, weight: .medium))
+            .foregroundStyle(.green)
+            .labelStyle(.titleAndIcon)
+            .fixedSize()
+    }
+
+    @ViewBuilder
+    private func permissionControl(for permission: SystemPermission, granted: Bool) -> some View {
+        if granted {
+            grantedBadge
+        } else {
+            Button(L10n.text("去授权…", "Authorize…")) { PermissionGuide.shared.show(focus: permission) }
+        }
+    }
+
     @ViewBuilder
     private var setupChecklist: some View {
-        if !setupItemsComplete {
+        if !isAtExpectedInstallLocation || !history.recordingEnabled {
             VStack(alignment: .leading, spacing: 12) {
-                HStack(alignment: .firstTextBaseline, spacing: 10) {
-                    VStack(alignment: .leading, spacing: 3) {
-                        Text(L10n.text("开始使用妙右", "Get MiaoRight Ready"))
-                            .font(.system(size: 13, weight: .semibold))
-                        Text(L10n.text("完成下面几项后，右键菜单和剪贴板才会工作。", "Complete these items to enable the context menu and clipboard."))
-                            .font(.system(size: 11)).foregroundStyle(.secondary)
-                    }
-                    Spacer(minLength: 12)
-                    Text(setupProgressText).font(.system(size: 11)).foregroundStyle(.secondary)
-                }
+                Text(L10n.text("开始使用妙右", "Get MiaoRight Ready"))
+                    .font(.system(size: 13, weight: .semibold))
 
                 if !isAtExpectedInstallLocation {
                     setupStep(
                         icon: "folder.badge.gearshape",
                         title: L10n.text("把妙右放进“应用程序”", "Move MiaoRight to Applications"),
-                        detail: L10n.text("右键菜单需要从 /Applications/MiaoRight.app 运行。", "The Finder menu requires /Applications/MiaoRight.app."),
+                        detail: L10n.text("请从「应用程序」文件夹启动妙右，以便访达加载扩展。", "Launch MiaoRight from Applications so Finder can load its extension."),
                         action: L10n.text("打开文件夹", "Open Folder")
                     ) { NSWorkspace.shared.open(URL(fileURLWithPath: "/Applications", isDirectory: true)) }
-                }
-
-                if status != .active {
-                    setupStep(
-                        icon: "cursorarrow.click",
-                        title: L10n.text("启用 Finder 右键菜单", "Enable the Finder Menu"),
-                        detail: status == .enabledNotRunning
-                            ? L10n.text("扩展已开启，点一下让访达重新加载。", "The extension is on. Reload Finder to finish.")
-                            : L10n.text("在系统设置的“访达”扩展中打开妙右。", "Turn on MiaoRight in Finder Extensions."),
-                        action: status == .enabledNotRunning
-                            ? L10n.text("重启访达", "Reload Finder")
-                            : L10n.text("打开设置", "Open Settings")
-                    ) {
-                        if status == .enabledNotRunning {
-                            FinderControl.restartFinder()
-                            Task { await refresh() }
-                        } else {
-                            openExtensions()
-                        }
-                    }
                 }
 
                 if !history.recordingEnabled {
@@ -271,15 +314,6 @@ struct SettingsView: View {
                         action: L10n.text("立即开启", "Turn On")
                     ) { history.setRecordingEnabled(true) }
                 }
-
-                if !authorized {
-                    setupStep(
-                        icon: "hand.raised",
-                        title: L10n.text("允许直接粘贴", "Allow Direct Paste"),
-                        detail: L10n.text("不开启也可以先从面板复制，再按 ⌘V。", "You can also copy from the panel and press ⌘V."),
-                        action: L10n.text("去授权", "Authorize")
-                    ) { AutoPaste.openAuthorizationSettings() }
-                }
             }
             .padding(16)
             .background(Color(nsColor: .controlBackgroundColor), in: RoundedRectangle(cornerRadius: 8))
@@ -289,17 +323,8 @@ struct SettingsView: View {
     }
 
     private var isAtExpectedInstallLocation: Bool {
-        Bundle.main.bundleURL.standardizedFileURL.path == "/Applications/MiaoRight.app"
-    }
-
-    private var setupCompletedCount: Int {
-        [isAtExpectedInstallLocation, status == .active, history.recordingEnabled].filter { $0 }.count
-    }
-
-    private var setupItemsComplete: Bool { setupCompletedCount == 3 }
-
-    private var setupProgressText: String {
-        L10n.text("\(setupCompletedCount) / 3 已完成", "\(setupCompletedCount) of 3 complete")
+        let path = Bundle.main.bundleURL.standardizedFileURL.path
+        return path == "/Applications/MiaoRight.app" || path == "/Applications/MiaoRightDev.app"
     }
 
     private func setupStep(icon: String, title: String, detail: String, action: String, perform: @escaping () -> Void) -> some View {
@@ -311,14 +336,6 @@ struct SettingsView: View {
             }
             Spacer(minLength: 8)
             Button(action, action: perform).controlSize(.small)
-        }
-    }
-    private var extensionDetail: String {
-        switch status {
-        case .active: L10n.text("右键菜单已就绪，可在访达中使用", "The Finder menu is ready")
-        case .enabledNotRunning: L10n.text("扩展已启用，访达尚未加载；打开文件夹后再次检查", "Enabled; Finder has not loaded it yet. Open a folder and check again.")
-        case .disabled: L10n.text("请在系统设置中启用“妙右 Finder 扩展”", "Enable “MiaoRight Finder Extension” in System Settings")
-        case nil: L10n.text("正在检查右键菜单…", "Checking the Finder menu…")
         }
     }
     private var loginDetail: String {
@@ -335,45 +352,13 @@ struct SettingsView: View {
         loginState = AppPolicies.loginItemState()
     }
     private func refresh() async {
-        authorized = AutoPaste.isAuthorized(); folders.refresh(); loginState = AppPolicies.loginItemState()
+        authorized = AutoPaste.isAuthorized()
+        fullDiskAccess = FullDiskAccessProbe.isGranted()
+        folders.refresh()
+        loginState = AppPolicies.loginItemState()
         status = await Task.detached(priority: .utility) { ExtensionStatusService.checkStatus() }.value
     }
 
-    private func recheckFinderMenu() async {
-        checkingFinderStatus = true
-        finderCheckMessage = nil
-        await refresh()
-        checkingFinderStatus = false
-        switch status {
-        case .active:
-            finderCheckMessage = L10n.text("检查完成，右键菜单已就绪。可以在访达中右键测试。", "Check complete. The Finder menu is ready; right-click in Finder to test it.")
-        case .enabledNotRunning:
-            finderCheckMessage = L10n.text("扩展已启用，但访达还没有加载它。可以点右侧的“打开 Finder”。", "The extension is enabled, but Finder has not loaded it. Open a Finder window to continue.")
-        case .disabled:
-            finderCheckMessage = L10n.text("Finder 扩展尚未启用。请点“系统设置…”打开它。", "The Finder extension is off. Use System Settings to enable it.")
-        case nil:
-            finderCheckMessage = L10n.text("暂时无法读取扩展状态，请稍后重试。", "Could not read the extension status. Try again shortly.")
-        }
-    }
-
-    private var finderCheckIcon: String {
-        switch status {
-        case .active: "checkmark.circle.fill"
-        case .enabledNotRunning: "clock.fill"
-        default: "exclamationmark.triangle.fill"
-        }
-    }
-
-    private var finderCheckColor: Color {
-        switch status {
-        case .active: .green
-        case .enabledNotRunning: .orange
-        default: .red
-        }
-    }
-    private func openExtensions() {
-        if let url = URL(string: "x-apple.systempreferences:com.apple.ExtensionsPreferences") { NSWorkspace.shared.open(url) }
-    }
     private func changeCacheDirectory() {
         let panel = NSOpenPanel(); panel.canChooseDirectories = true; panel.canChooseFiles = false
         panel.message = L10n.text("选择新的记录位置。已有历史会保留在原位置。", "Choose a new history location. Existing history stays in its original location.")

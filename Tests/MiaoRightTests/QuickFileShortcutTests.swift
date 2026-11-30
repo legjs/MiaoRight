@@ -56,6 +56,48 @@ final class QuickFilePreferencesTests: XCTestCase {
         for script in folder.actions.values { XCTAssertTrue(QuickAccessPreferences.isCore(script)) }
     }
 
+    func testMovePickerConfirmsInPanelButPresetDestinationStillRequiresConfirmation() throws {
+        let library = try XCTUnwrap(ScriptLibrary.libraryScript(named: "移动到…"))
+        let move = Script(name: library.name, type: library.type, content: library.content, confirmBeforeRun: true)
+        XCTAssertNotNil(NativeAction(script: move))
+        XCTAssertFalse(ScriptExecutor.shouldConfirm(move))
+        XCTAssertTrue(ScriptExecutor.shouldConfirm(move, parameter: "/tmp/destination"))
+        let favorite = QuickFileShortcut(kind: .move, targetPath: "/tmp/destination", title: "Destination")
+        let composed = Script(name: "Saved move", type: .composed, content: favorite.encoded(), confirmBeforeRun: true)
+        XCTAssertTrue(ScriptExecutor.shouldConfirm(composed))
+        let delete = Script(name: "彻底删除", confirmBeforeRun: true)
+        XCTAssertTrue(ScriptExecutor.shouldConfirm(delete))
+    }
+
+    func testCancellingDestinationPickerDoesNotMoveSource() throws {
+        XCTAssertTrue(AppGroup.isIsolated)
+        let source = try directory().appendingPathComponent("keep.txt")
+        let content = Data("Keep when cancelled".utf8)
+        try content.write(to: source)
+        // Isolated mode declines the native picker without presenting UI.
+        XCTAssertThrowsError(try NativeActionExecutor.executeUIAction(.moveToFavoriteFolder, paths: [source.path], parameter: nil))
+        XCTAssertEqual(try Data(contentsOf: source), content)
+    }
+
+    func testBuiltInDestinationActionsCopyAndMoveFilesToChosenFolders() throws {
+        XCTAssertTrue(AppGroup.isIsolated)
+        let root = try directory()
+        let copyTarget = root.appendingPathComponent("Copy destination", isDirectory: true)
+        let moveTarget = root.appendingPathComponent("Move destination", isDirectory: true)
+        try FileManager.default.createDirectory(at: copyTarget, withIntermediateDirectories: false)
+        try FileManager.default.createDirectory(at: moveTarget, withIntermediateDirectories: false)
+        let source = root.appendingPathComponent("example.txt")
+        let contents = Data("Destination action regression".utf8)
+        try contents.write(to: source)
+        _ = try NativeActionExecutor.executeUIAction(.copyToFavoriteFolder, paths: [source.path], parameter: copyTarget.path)
+        XCTAssertEqual(try Data(contentsOf: source), contents)
+        XCTAssertEqual(try Data(contentsOf: copyTarget.appendingPathComponent(source.lastPathComponent)), contents)
+        _ = try NativeActionExecutor.executeUIAction(.moveToFavoriteFolder, paths: [source.path], parameter: moveTarget.path)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: source.path))
+        XCTAssertEqual(try Data(contentsOf: moveTarget.appendingPathComponent(source.lastPathComponent)), contents)
+        XCTAssertEqual(try Data(contentsOf: copyTarget.appendingPathComponent(source.lastPathComponent)), contents)
+    }
+
     func testTemplateSnapshotAndNewCopiesKeepOriginalData() throws {
         let store = ScriptStore.shared
         store.loadIfNeeded()

@@ -289,7 +289,7 @@ public final class ScriptExecutor: @unchecked Sendable {
                     // Ask before running, if this action opts in. The decision
                     // (`shouldConfirm`) is pure and unit-tested; only the alert
                     // presentation here is non-headless. Cancel aborts the run.
-                    if Self.shouldConfirm(script), !self.confirmRun(of: script, itemCount: request.paths.count) {
+                    if Self.shouldConfirm(script, parameter: request.parameter), !self.confirmRun(of: script, itemCount: request.paths.count) {
                         NSLog("[ScriptExecutor] User cancelled confirmed action: \(script.name)")
                         return
                     }
@@ -451,7 +451,10 @@ public final class ScriptExecutor: @unchecked Sendable {
     /// Pure decision: should the user be asked to confirm before this action runs?
     /// 组合动作(composed)按定义中是否含破坏性原子自动推导 ——
     /// 保护跟着积木走,不依赖手写配置;其他类型沿用显式 confirmBeforeRun。
-    static func shouldConfirm(_ script: Script) -> Bool {
+    static func shouldConfirm(_ script: Script, parameter: String? = nil) -> Bool {
+        // With no preset destination, the folder picker's Move button is the confirmation.
+        // A supplied destination still follows the normal destructive-action confirmation.
+        if NativeAction(script: script) == .moveToFavoriteFolder, parameter == nil { return false }
         // 这些入口只打开内嵌预览；确认按钮位于实际执行的内嵌页面。
         if let action = NativeAction(script: script), [.batchRenamePreview, .addToVault].contains(action) { return false }
         if script.type == .composed {

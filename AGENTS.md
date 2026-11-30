@@ -8,7 +8,7 @@
 
 - **面向用户**:普通 Mac 用户的日常文件事务，主窗口承担低频偏好设置；其他需求通过添加功能满足
 - **核心交互**:稳定顺序的 Finder 右键菜单 + 全局剪贴板列表；主窗口仅「通用 / 右键菜单 / 剪贴板 / 保险箱」四个顶部胶囊导航，右键页四个核心设置行，其他已添加功能默认折叠。已有自建配置保留，无新建编排主入口
-- **设计契约**:见 `PRODUCT.md`、`DESIGN.md` 与 `.impeccable/design.json`；使用系统语义颜色、系统字体与单一蓝色强调。默认窗口 780×600、最小 680×540，64 点顶部栏，无侧栏。外观可选跟随系统/浅色/深色，原生毛玻璃遵循减少透明度与增加对比度；原创菜单+光标图标由 Packaging/Icons/GenerateIcons.swift 自动生成，品牌信息置于通用页底部。不要恢复彩色磁贴工作台或节点画布作为主入口
+- **设计契约**:见 `PRODUCT.md`、`DESIGN.md` 与 `.impeccable/design.json`；使用系统语义颜色、系统字体与单一蓝色强调。默认窗口 780×600、最小 680×540，64 点顶部栏，无侧栏。外观可选跟随系统/浅色/深色，原生毛玻璃遵循减少透明度与增加对比度；猫形鼠标应用图标使用已确认的 G 版原稿（Packaging/Icons/Artwork），由 Packaging/Icons/GenerateIcons.swift 自动导出各尺寸，菜单栏保留原创单色矢量图标，品牌信息置于通用页底部。不要恢复彩色磁贴工作台或节点画布作为主入口
 - **双语**:全部文案走 `L10n.text(中文, English)`,支持跟随系统/中文/English 即时切换
 
 > 本项目以 MIT License 开源发布。保留 `LICENSE` 中的版权与许可声明，第三方组件继续遵循各自许可证。
@@ -18,13 +18,13 @@
 ```bash
 swift build -c release          # 编译
 ./scripts/build-app.sh release  # 组装 build/MiaoRight.app 并签名
-./scripts/dev.sh release        # 退出旧实例、重新构建并更新 /Applications/MiaoRight.app
+./scripts/dev.sh release        # 退出旧实例并更新 /Applications/MiaoRightDev.app
 open build/MiaoRight.app        # ⚠️ 必须用 open 启动,直接执行二进制会绕过 LaunchServices
 ```
 
 - 构建产物为 `build/MiaoRight.app`，包含主程序、`MiaoRightFinder.appex`、`MiaoRightArchivePreview.appex` 与独立签名的 7-Zip 工具。
 - 发布工作流同时生成 DMG 和 ZIP。DMG 用于首次手动安装，包含 `MiaoRight.app`、`Applications` 快捷方式和安装说明；ZIP 仅用于应用内原位更新。`scripts/package-dmg.sh` 负责生成、挂载并校验 DMG。
-- macOS 26 从构建目录启动时可能登记 Finder Sync 扩展但不加载进程。本地测试由 `scripts/dev.sh` 将开发签名包更新到 `/Applications/MiaoRight.app`，重新注册扩展后再通过 `open` 启动。可用 `MIAORIGHT_DEV_APP_PATH` 改到其他可受信的应用目录。
+- macOS 26 从构建目录启动时可能登记 Finder Sync 扩展但不加载进程。本地测试由 `scripts/dev.sh` 将开发签名包安装为 `/Applications/MiaoRightDev.app`，重新注册扩展后通过 `open` 启动。使用 `MIAORIGHT_DEV_APP_PATH` 时，目标文件名也须为 `MiaoRightDev.app`。
 - 构建默认使用本机架构。可通过 `MIAORIGHT_BUILD_ARCH=arm64` 或 `MIAORIGHT_BUILD_ARCH=x86_64` 指定目标。推送版本标签后，公开仓库的发布工作流在 Apple 芯片 runner 上分别原生构建 arm64、交叉构建 x86_64，再统一测试、打包并发布。操作见 [GitHub 发布和更新检查](docs/GitHub-更新发布.md)。
 - `swift test` 需要 Xcode 的 XCTest,CLT 环境不可用
 
@@ -64,7 +64,8 @@ open build/MiaoRight.app        # ⚠️ 必须用 open 启动,直接执行二�
 - **双语**:界面字符串一律 `L10n.text("中文", "English")`;动作名/描述经 `ActionNames` 映射(数据键为中文);语言偏好存 App Group,扩展构建菜单时读取
 - **工作流兼容**:`WorkflowStore` 保留旧工作流数据模型，`WorkflowMigrator` 将已有 workflows.json 迁移为组合动作，执行统一走 `PipelineEngine`。当前主窗口没有新建编排入口；不得因隐藏入口而清空用户配置
 - **应用管理**:从本机选择或拖入 App；图标由 `NSWorkspace` 获取，已保存但丢失的目标显示提示。终端仅列本机可用目标和需要修复的已启用目标
-- **首次使用检查**：`SettingsView` 在「通用」页顶部显示“开始使用妙右”卡片，只列尚未完成的安装位置、Finder 扩展和剪贴板历史三项，每项提供直接操作按钮。辅助功能授权作为可选行展示，不计入三项完成度。三项完成后卡片自动隐藏，不新增导航页或独立向导窗口。
+- **首次使用检查**：SettingsView 在「通用」页顶部显示“开始使用妙右”卡片，只列尚未完成的安装位置和剪贴板历史，每项提供直接操作按钮。安装位置与剪贴板历史均就绪后，检查卡片自动隐藏，不新增导航页或独立向导窗口。
+- **系统权限**：PermissionGuide 在启动后自动检测 Finder 扩展、辅助功能和完整磁盘访问权限。缺少权限时弹出统一引导面板，可把妙右图标拖进系统设置列表，授权后置面板实时显示「已授权」；全部就绪则冷启动保持静默。设置页「系统权限」三项已授权时只显示状态徽标，不提供「重新检查」按钮。Finder 扩展已启用但未加载时保留「重启访达」。检测逻辑集中在 SystemPermissionChecks 与 FullDiskAccessProbe（打开受保护文件判断授权），不要在设置页另写检测。
 - **剪贴板**:暂停采集与隐藏面板是不同操作。320 点面板固定在目标屏幕 visibleFrame 内裁剪滑动，遵循 Reduce Motion；搜索输入法优先，列表定位与多选状态分离。文件移动失败保留未完成状态
 - **剪贴板搜索与保存**在本机用 Vision 按需识别已缓存图片的文字。记录菜单统一提供「保存…」，将文字写为 UTF-8 TXT、图片写为 PNG，或复制记录指向的原文件。倒数第二条使用独立可改键的全局快捷键，需要辅助功能授权。临时粘贴完成后恢复原剪贴板内容，期间有新的复制则保留新内容。
 - **软件更新**由 `AppUpdateService` 读取公开 GitHub Releases。默认启动后每 24 小时最多检查一次，可关闭自动检查；手动检查会显示网络、限流和响应错误。发行资产必须按 `MiaoRight-<tag>-<arch>.zip` 精确匹配当前架构，发行页面和下载地址必须属于 `MiaoRightUpdateRepository`。妙右位于 `/Applications/MiaoRight.app` 时显示原位安装入口，开发签名版本也可更新但首次切换生产签名时需重新授权。安装前必须校验候选 App 的 Bundle ID、发行版本、架构、嵌套扩展和固定证书指纹，然后用后台助手等待主程序退出，备份旧包、原位替换并重新启动；更新重启视为 reopen，首次 reopen 由 `appUpdateRelaunchPending` 标记抑制，不自动打开设置页。更新正文统一来自 `docs/release-notes/<tag>.md`，使用中英双语和 Keep a Changelog 分类；App 按当前语言解析并显示分类条目，不提供语言切换控件。累计历史同步维护在 `CHANGELOG.md` 与 `CHANGELOG.zh-CN.md`，发布工作流会校验版本条目。菜单栏图标菜单实时显示检查中、已最新、检查失败与更新到 X 的状态，下载中同步显示百分比；有可用更新时可直接安装，并提供更新日志入口。手动检查更新会弹出对话框，有更新时显示更新日志、下载进度和更新按钮，无更新时提示已是最新版本。更新页只下载匹配资产，不提供手动选择 ZIP。下载未完成时「稍后」取消下载，更新包就绪后关闭弹窗则后台继续安装。

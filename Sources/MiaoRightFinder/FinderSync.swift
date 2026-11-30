@@ -147,6 +147,7 @@ class FinderSync: FIFinderSync {
             guard let script = byID[entry.id] else { return }
             let title = appTitle ? QuickMenuPlan.applicationTitle(entry) : QuickMenuPlan.title(entry)
             let item = NSMenuItem(title: title, action: #selector(executeScript(_:)), keyEquivalent: "")
+            item.target = self
             item.tag = currentScripts.count
             currentScripts.append(script)
             if entry.name == "压缩…" {
@@ -176,9 +177,6 @@ class FinderSync: FIFinderSync {
                 submenu.autoenablesItems = false
                 let isApps = section.actions.allSatisfy { QuickMenuPlan.isApplication(name: $0.name, content: $0.content) }
                 for entry in section.actions { append(entry, to: submenu, appTitle: isApps) }
-                if let kind = QuickFileShortcut.Kind(menuTitle: title) {
-                    appendOtherLocationItem(to: submenu, kind: kind, selectionCount: selectionCount)
-                }
                 let item = NSMenuItem(title: title, action: nil, keyEquivalent: "")
                 item.image = NSImage(systemSymbolName: section.icon, accessibilityDescription: nil)
                 item.submenu = submenu
@@ -224,24 +222,6 @@ class FinderSync: FIFinderSync {
         item.image = tintedSFSymbol(name: script.icon, accessibilityDescription: script.name)
         return item
     }
-
-    /// "Other Location..." entry for Move To/Copy To: always lets the user pick any folder.
-    private func appendOtherLocationItem(to submenu: NSMenu, kind: QuickFileShortcut.Kind, selectionCount: Int) {
-        let scriptName = kind == .move ? "移动到…" : "复制到…"
-        guard let script = currentScripts.first(where: { $0.name == scriptName }) else { return }
-        let item = NSMenuItem(
-            title: L10n.text("其他位置…", "Other Location…"),
-            action: #selector(executeScript(_:)),
-            keyEquivalent: ""
-        )
-        item.tag = currentScripts.firstIndex(where: { $0.id == script.id }) ?? -1
-        item.isEnabled = selectionCount > 0
-        item.image = tintedSFSymbol(name: "folder.badge.plus", accessibilityDescription: nil)
-        submenu.addItem(.separator())
-        submenu.addItem(item)
-    }
-
-
 
     @objc func executeScript(_ sender: AnyObject?) {
         submitExecution(from: sender, parameter: nil)

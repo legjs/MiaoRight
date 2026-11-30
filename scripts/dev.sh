@@ -3,10 +3,15 @@
 # 用法: scripts/dev.sh [release|debug]
 set -euo pipefail
 CONFIG="${1:-release}"
-SOURCE_APP="build/MiaoRight.app"
-APP="${MIAORIGHT_DEV_APP_PATH:-/Applications/MiaoRight.app}"
+SOURCE_APP="build/MiaoRightDev.app"
+APP="${MIAORIGHT_DEV_APP_PATH:-/Applications/MiaoRightDev.app}"
 PROCESS_PATTERN="MacOS/MiaoRight$"
 cd "$(dirname "$0")/.."
+
+if [[ "${APP##*/}" != "MiaoRightDev.app" || -L "$APP" ]]; then
+  echo "The development installation must target a non-symlink MiaoRightDev.app." >&2
+  exit 1
+fi
 
 is_running() {
   pgrep -f "$PROCESS_PATTERN" >/dev/null 2>&1
@@ -46,7 +51,7 @@ if is_running; then
   exit 1
 fi
 
-./scripts/build-app.sh "$CONFIG"
+MIAORIGHT_APP_OUTPUT="$SOURCE_APP" ./scripts/build-app.sh "$CONFIG"
 
 # macOS 26 is unreliable about loading Finder Sync extensions from a build
 # directory. Install the development bundle before opening it so Finder uses

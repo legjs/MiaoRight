@@ -15,13 +15,13 @@ Use the Xcode Command Line Tools with Swift 6.3 to build and launch the app.
 open build/MiaoRight.app
 ```
 
-For the fastest local test loop, run `./scripts/dev.sh release`. It quits the running app normally, rebuilds the Release bundle, updates the development-signed test app in `/Applications/MiaoRight.app`, refreshes its Finder Sync registration, and opens it again. On macOS 26, launching from the build directory can register the Finder extension without actually loading it.
+For Finder testing, run `./scripts/dev.sh release`. It quits the running instance, builds and installs the development-signed `/Applications/MiaoRightDev.app`, registers Finder Sync, and opens the app. On macOS 26, launching from the build directory can register the Finder extension without actually loading it.
 
 The script builds and signs the app, the Finder Sync and Quick Look extensions, and the bundled 7-Zip helper. It uses the local `MiaoRight dev` signing identity when available and falls back to ad-hoc signing. Launch the app with `open` so LaunchServices registers its extensions. See the [development signing guide](MACOS_DEV_SIGNING.md) for setup.
 
 The build defaults to your Mac’s architecture. For a release, choose the `arm64` DMG for Apple silicon or the `x86_64` DMG for Intel. GitHub Actions also publishes ZIP packages for in-app updates, signs both architectures with the stable `MiaoRight Release` identity, and includes a SHA-256 checksum file. The release workflow requires the signing identity through Actions Secrets and fails instead of publishing an ad-hoc build. [Release workflow guide](docs/GitHub-更新发布.md)
 
-- **Finder actions.** In System Settings, enable MiaoRight under **Login Items & Extensions → Finder Extensions**. MiaoRight’s main window offers an **Open System Settings** shortcut when the extension is disabled.
+- **System permissions.** On launch, MiaoRight checks the Finder extension, Accessibility, and Full Disk Access. If one is missing, a guide opens and stays beside System Settings so you can drag the MiaoRight icon into the list or turn on its switch. Each item flips to **Authorized** as soon as it is enabled, and no guide appears when everything is already set up. The Finder extension is required for the context menu, Accessibility enables direct paste, and Full Disk Access stops repeated prompts about other apps’ data.
 - **Clipboard history.** On first use, turn on **Clipboard → Record Clipboard History**. Copy an item and press `⇧⌘V` to open the panel.
 - **Preferences.** The four tabs in the main window are **Context Menu**, **Clipboard**, **Vault**, and **General**. In General you can change the interface language and appearance, choose where Finder actions appear, and configure **Launch at Login**.
 
@@ -43,7 +43,7 @@ History stays on your Mac. In Clipboard settings you can pause recording, choose
 - **Copy File Path** copies the full path of a selected file or folder.
 - **Open with App** uses apps you choose in the Context Menu tab. You can also drag apps into the list. **Open in Terminal** uses an installed terminal and opens the enclosing folder when you select a file.
 - **Cut** marks files for a move. Use **Paste Here** in the destination folder. If the move cannot finish, any pending items stay available to retry.
-- **Favorite Folders** lets you open, copy to, or move to your usual folders. **File Templates** stores a snapshot that you can use to create a new file in the destination folder.
+- **Favorite Folders** lets you open, copy to, or move to your usual folders. **Copy To / Move To** lists enabled favorite destinations alongside **Other Location…**, which remains available even without saved destinations. Moving to Other Location opens the folder picker directly; its Move button confirms the operation. Moving directly to a saved destination still asks for confirmation. **File Templates** stores a snapshot that you can use to create a new file in the destination folder.
 - Open **Context Menu → Add Action** for optional tools such as **Batch Rename…**, image conversion, PDF operations, and checksums. Batch Rename previews the new names and checks for conflicts before applying them.
 
 The result view can reveal output files in Finder. During the current app session, eligible moves and renames can be undone if their original paths are free and the items still match the recorded file information.
@@ -70,7 +70,7 @@ The vault locks when the Mac sleeps, when you quit MiaoRight, or after the confi
 - Release history follows Keep a Changelog and Semantic Versioning in [CHANGELOG.md](CHANGELOG.md). The Simplified Chinese edition is [CHANGELOG.zh-CN.md](CHANGELOG.zh-CN.md).
 - Development-signed builds expose **Debug: Simulate an Available Update** in **General → Software Update**. It uses a local v0.1.4 test package and simulated release notes so you can test the v0.1.4 menu state, direct installation, and the release-notes view without tagging a new version. Run scripts/build-debug-update.sh to generate the test package. Production-signed builds hide and clear the switch.
 - **General → Software Update** checks public stable GitHub Releases once a day by default, or on demand. Automatic checks can be turned off, and the result is kept across launches. A copy at `/Applications/MiaoRight.app` can download the matching ZIP, verify its bundle ID, version, architecture, nested extensions, and fixed release certificate, then quit, replace that app in place, and relaunch. The menu bar icon also shows the live update state, installs an available release directly, and links to its release notes. Manual update checks open a dialog with the release notes and an update button; checks with no update show an up-to-date alert. See the [update-check setup](docs/GitHub-更新发布.md).
-- The latest feature verification covered the Release build, deep signature validation, and 58 targeted offscreen tests for clipboard, archive, and menu behavior. The live Save dialog, Finder and Quick Look workflows, VoiceOver, and physical multi-display setups still need end-to-end verification. See the [earlier implementation notes](docs/日常功能补齐-执行记录.md) for historical test results.
+- The latest feature verification covered the Release build, deep signature validation, and 59 targeted offscreen tests for menus, file operations, archives, updates, and release notes. The live Save dialog, Finder and Quick Look workflows, VoiceOver, and physical multi-display setups still need end-to-end verification. See the [earlier implementation notes](docs/日常功能补齐-执行记录.md) for historical test results.
 
 ## Credits and license
 

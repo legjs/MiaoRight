@@ -10,6 +10,7 @@ private enum CrossProcessNotifications {
 @MainActor
 class MiaoRightAppDelegate: NSObject, NSApplicationDelegate {
     private var launchWindowDeadline = Date()
+    private var launchGraceDeadline = Date()
 
     func applicationWillFinishLaunching(_: Notification) {
         WindowActionStorage.shared.suppressAutomaticMainWindow = true
@@ -17,6 +18,7 @@ class MiaoRightAppDelegate: NSObject, NSApplicationDelegate {
             NotificationCenter.default.addObserver(self, selector: #selector(mainWindowDidBecomeVisible(_:)), name: name, object: nil)
         }
         launchWindowDeadline = Date().addingTimeInterval(1.2)
+        launchGraceDeadline = Date().addingTimeInterval(1.5)
         let timer = Timer(timeInterval: 0.02, target: self, selector: #selector(hideLaunchWindowTick(_:)), userInfo: nil, repeats: true)
         RunLoop.main.add(timer, forMode: .common)
     }
@@ -69,7 +71,7 @@ class MiaoRightAppDelegate: NSObject, NSApplicationDelegate {
             queue: .main
         ) { _ in
             Task { @MainActor in
-                WindowActionStorage.shared.showMainWindow()
+                SettingsActionStorage.shared.showSettings()
             }
         }
 
@@ -94,6 +96,12 @@ class MiaoRightAppDelegate: NSObject, NSApplicationDelegate {
             Task { @MainActor in
                 ResultWindowPresenter.shared.present(result)
             }
+        }
+
+        // 启动即检测系统权限。缺少权限时弹出统一引导，已授权则保持静默。
+        Task { @MainActor in
+            try? await Task.sleep(for: .milliseconds(900))
+            PermissionGuide.shared.presentIfNeeded()
         }
     }
 
@@ -135,7 +143,7 @@ class MiaoRightAppDelegate: NSObject, NSApplicationDelegate {
     }
 
     @MainActor @objc private func openMainWindow() {
-        WindowActionStorage.shared.showMainWindow()
+        SettingsActionStorage.shared.showSettings()
     }
 
     @MainActor @objc private func openSettings() {
@@ -159,8 +167,8 @@ class MiaoRightAppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func applicationShouldHandleReopen(_: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
-        guard !flag, !consumeUpdateRelaunchSuppression() else { return false }
-        WindowActionStorage.shared.showMainWindow()
+        guard !flag, Date() > launchGraceDeadline, !consumeUpdateRelaunchSuppression() else { return false }
+        SettingsActionStorage.shared.showSettings()
         return false
     }
 

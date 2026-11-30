@@ -6,6 +6,22 @@ The format follows [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/
 
 ## [Unreleased]
 
+## [0.1.10] - 2026-11-30
+
+### Changed
+
+- Replaced the app, Finder extension, and menu-bar icons with a cat-shaped mouse design emphasizing the right mouse button.
+- Added automatic startup checks for the Finder extension, Accessibility, and Full Disk Access, with one permission guide supporting app-icon dragging and live authorization status.
+- Settings entry points now open General. Granted system permissions show their status without redundant check buttons.
+- Move To → Other Location opens the folder picker directly and uses its Move button for confirmation. Moving directly to a favorite folder still asks for confirmation.
+
+### Fixed
+
+- Restored Copy To, Move To, and Other Location entries. Adding favorite folders preserves access to all enabled destinations and the arbitrary folder picker.
+- Explicitly bound Finder menu clicks to their action handler, restoring copy and move execution.
+- Prevented system reopen events during a cold launch from unexpectedly opening Settings.
+- Kept compression results inside the archive dialog instead of opening a separate results window.
+
 ## [0.1.9] - 2026-11-27
 
 ### Added

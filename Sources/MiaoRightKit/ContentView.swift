@@ -26,7 +26,7 @@ enum PreferencePage: String, CaseIterable, Identifiable {
 
 public struct ContentView: View {
     @Environment(ScriptStore.self) private var store
-    @State private var page: PreferencePage = .menu
+    @State private var page: PreferencePage = .general
     @State private var status: ExtensionStatus?
     @State private var languageEpoch = 0
     @State private var updateRequestID = 0
@@ -45,7 +45,7 @@ public struct ContentView: View {
             header
             Divider()
             VStack(spacing: 0) {
-                if status == .disabled {
+                if status == .disabled && page != .general {
                     HStack(alignment: .top, spacing: 10) {
                         Label(L10n.text("启用 Finder 扩展后，即可使用右键菜单。", "Enable the Finder extension to use your context menu."), systemImage: "info.circle")
                             .font(.system(size: 12)).foregroundStyle(.secondary)
@@ -91,6 +91,7 @@ public struct ContentView: View {
         }
         .onReceive(NotificationCenter.default.publisher(for: .openSettings)) { _ in
             _ = SettingsActionStorage.shared.consumeGeneralPageRequest()
+            updateRequestID = 0
             page = .general
         }
         .onReceive(NotificationCenter.default.publisher(for: .showUpdatePreferences)) { _ in

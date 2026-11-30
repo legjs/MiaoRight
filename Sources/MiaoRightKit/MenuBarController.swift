@@ -255,7 +255,7 @@ final class MenuBarController: NSObject, NSMenuDelegate {
 
     @MainActor
     @objc private func openApp() {
-        WindowActionStorage.shared.showMainWindow()
+        SettingsActionStorage.shared.showSettings()
     }
 
     @MainActor

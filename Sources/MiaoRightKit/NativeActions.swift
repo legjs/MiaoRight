@@ -396,7 +396,7 @@ extension NativeActionExecutor {
     }
 
     @MainActor
-    static func chooseDirectory(prompt: String) -> URL? {
+    static func chooseDirectory(prompt: String, buttonTitle: String? = nil) -> URL? {
         guard !AppGroup.isIsolated else { return nil }
         NSApp.activate(ignoringOtherApps: true)
         let panel = NSOpenPanel()
@@ -405,7 +405,7 @@ extension NativeActionExecutor {
         panel.allowsMultipleSelection = false
         panel.canCreateDirectories = true
         panel.message = prompt
-        panel.prompt = "选择"
+        panel.prompt = buttonTitle ?? L10n.text("选择", "Choose")
         return panel.runModal() == .OK ? panel.url : nil
     }
 
@@ -441,11 +441,11 @@ extension NativeActionExecutor {
         case .setDesktopWallpaper:
             return try setDesktopWallpaper(urls)
         case .moveToFavoriteFolder:
-            let target = parameter ?? chooseDirectory(prompt: "选择要移动到的文件夹")?.path
+            let target = parameter ?? chooseDirectory(prompt: L10n.text("选择要移动到的文件夹", "Choose a folder to move to"), buttonTitle: L10n.text("移动", "Move"))?.path
             guard let target else { throw ScriptError.executionFailed("已取消。") }
             return try moveCopyItems(urls, destination: target, copy: false)
         case .copyToFavoriteFolder:
-            let target = parameter ?? chooseDirectory(prompt: "选择要复制到的文件夹")?.path
+            let target = parameter ?? chooseDirectory(prompt: L10n.text("选择要复制到的文件夹", "Choose a folder to copy to"), buttonTitle: L10n.text("复制", "Copy"))?.path
             guard let target else { throw ScriptError.executionFailed("已取消。") }
             return try moveCopyItems(urls, destination: target, copy: true)
         case .openWithOtherApp:
@@ -672,7 +672,7 @@ extension NativeActionExecutor {
         panel.canChooseDirectories = false
         panel.allowedContentTypes = [.image]
         panel.message = prompt
-        panel.prompt = "选择"
+        panel.prompt = L10n.text("选择", "Choose")
         return panel.runModal() == .OK ? panel.url : nil
     }
 
