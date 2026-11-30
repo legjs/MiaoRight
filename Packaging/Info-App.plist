@@ -35,6 +35,8 @@
 	<string>caa0c3b678a217e14206af09ee216b57d4ddda16</string>
 	<key>MiaoRightUpdateRepository</key>
 	<string>legjs/MiaoRight</string>
+	<key>NSLocalNetworkUsageDescription</key>
+	<string>Share selected files with devices on your local network.</string>
 	<key>NSAppleEventsUsageDescription</key>
 	<string>妙右 需要向你选择的动作提供自动化能力(例如调用 Finder、通知等)。</string>
 	<key>NSHumanReadableCopyright</key>

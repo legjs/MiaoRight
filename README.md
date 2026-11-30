@@ -23,7 +23,7 @@ The build defaults to your Mac’s architecture. For a release, choose the `arm6
 
 - **System permissions.** On launch, MiaoRight checks the Finder extension, Accessibility, and Full Disk Access. If one is missing, a guide opens and stays beside System Settings so you can drag the MiaoRight icon into the list or turn on its switch. Each item flips to **Authorized** as soon as it is enabled, and no guide appears when everything is already set up. The Finder extension is required for the context menu, Accessibility enables direct paste, and Full Disk Access stops repeated prompts about other apps’ data.
 - **Clipboard history.** On first use, turn on **Clipboard → Record Clipboard History**. Copy an item and press `⇧⌘V` to open the panel.
-- **Preferences.** The four tabs in the main window are **Context Menu**, **Clipboard**, **Vault**, and **General**. In General you can change the interface language and appearance, choose where Finder actions appear, and configure **Launch at Login**.
+- **Preferences.** The main window has five tabs: **General**, **Context Menu**, **Clipboard**, **Vault**, and **LAN Sharing**. In General you can change the interface language and appearance, choose where Finder actions appear, and configure **Launch at Login**.
 
 ## Clipboard history
 
@@ -47,6 +47,16 @@ History stays on your Mac. In Clipboard settings you can pause recording, choose
 - Open **Context Menu → Add Action** for optional tools such as **Batch Rename…**, image conversion, PDF operations, and checksums. Batch Rename previews the new names and checks for conflicts before applying them.
 
 The result view can reveal output files in Finder. During the current app session, eligible moves and renames can be undone if their original paths are free and the items still match the recorded file information.
+
+## LAN web sharing (development branch)
+
+Open **LAN Sharing** after **Vault**, select a network address, and start sharing. The web page can open with an empty list before any files or accounts are added. In Finder, select files or folders and choose **Add to LAN Sharing** to add them directly.
+
+Use username/password accounts organized into groups, and grant each shared item to groups with the permissions icon. Anonymous visitors are set per item in the same panel and can coexist with accounts; newly added items allow anonymous reading by default. Account passwords need at least 8 characters. Adjust Read, Upload, Overwrite, and Delete for each group or for anonymous visitors; an account in several groups receives the union of their permissions. Finder marks selected items already in the list and skips duplicates. Single-file shares are read-only and do not expose their parent folder.
+
+The bilingual, phone-friendly web page supports multiple-file and folder uploads, file downloads, and transfer progress. Shares point to originals: uploads and deletions change the source directory. Uploads are staged and atomically published; existing names are rejected without overwrite permission. This first version restarts failed uploads and does not provide resumable uploads or ZIP folder downloads. Changing configuration or permissions disconnects sessions.
+
+Images, PDF, plain-text, audio, and video files open in the browser; other types download. HTML, scripts, and SVG always download so shared files cannot run code. The router assigns the current IP and may change it; reserve a fixed IP in the router when an address must stay stable. Sharing follows the same network interface when that address changes and resumes when the network returns. Sharing uses an available Wi-Fi or Ethernet IPv4 address and offers only network addresses that other devices can use. HTTP is not encrypted and is intended for a trusted LAN. Sharing never starts automatically on app launch and stops when disabled or when the app quits. Dufs is bundled; users do not need Rust, Python, or Docker. [Component and license](ThirdParty/dufs/README.md)
 
 ## Archives
 

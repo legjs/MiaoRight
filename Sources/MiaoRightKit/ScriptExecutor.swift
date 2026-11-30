@@ -323,12 +323,13 @@ public final class ScriptExecutor: @unchecked Sendable {
 
     /// Execute a script with the given file paths
     func execute(script: Script, withPaths paths: [String], parameter: String? = nil) async {
-        if let action = NativeAction(script: script), action == .compressionOptions || action == .batchRenamePreview || action == .addToVault {
+        if let action = NativeAction(script: script), action == .compressionOptions || action == .batchRenamePreview || action == .addToVault || action == .addToLanSharing {
             await MainActor.run {
                 switch action {
                 case .compressionOptions:
                     FileTaskPresentation.shared.present(.compress, urls: paths.map { URL(fileURLWithPath: $0) }, encrypted: parameter == "encrypted")
                 case .batchRenamePreview: FileTaskPresentation.shared.present(.rename, urls: paths.map { URL(fileURLWithPath: $0) })
+                case .addToLanSharing: LanSharingPresentation.shared.addFromFinder(paths.map { URL(fileURLWithPath: $0) })
                 default: VaultTaskPresentation.shared.present(urls: paths.map { URL(fileURLWithPath: $0) })
                 }
             }
@@ -456,7 +457,7 @@ public final class ScriptExecutor: @unchecked Sendable {
         // A supplied destination still follows the normal destructive-action confirmation.
         if NativeAction(script: script) == .moveToFavoriteFolder, parameter == nil { return false }
         // 这些入口只打开内嵌预览；确认按钮位于实际执行的内嵌页面。
-        if let action = NativeAction(script: script), [.batchRenamePreview, .addToVault].contains(action) { return false }
+        if let action = NativeAction(script: script), [.batchRenamePreview, .addToVault, .addToLanSharing].contains(action) { return false }
         if script.type == .composed {
             return PipelineEngine.needsConfirm(content: script.content)
         }

@@ -4,12 +4,13 @@ import SwiftUI
 import UniformTypeIdentifiers
 
 enum PreferencePage: String, CaseIterable, Identifiable {
-    case general, menu, clipboard, vault
+    case general, menu, clipboard, vault, lanSharing
     var id: String { rawValue }
     var title: String {
         switch self {
         case .menu: L10n.text("右键菜单", "Context Menu")
         case .clipboard: L10n.text("剪贴板", "Clipboard")
+        case .lanSharing: L10n.text("局域网共享", "LAN Sharing")
         case .vault: L10n.text("保险箱", "Vault")
         case .general: L10n.text("通用", "General")
         }
@@ -19,6 +20,7 @@ enum PreferencePage: String, CaseIterable, Identifiable {
         case .menu: "cursorarrow"
         case .clipboard: "doc.on.clipboard"
         case .vault: "lock.shield"
+        case .lanSharing: "network"
         case .general: "slider.horizontal.3"
         }
     }
@@ -33,6 +35,7 @@ public struct ContentView: View {
     @State private var presentation = ActionResultPresentation.shared
     @State private var fileTasks = FileTaskPresentation.shared
     @State private var vaultTasks = VaultTaskPresentation.shared
+    @State private var lanSharing = LanSharingPresentation.shared
     public init() {}
     init(initialPage: PreferencePage) { _page = State(initialValue: initialPage) }
 
@@ -59,6 +62,7 @@ public struct ContentView: View {
                 Group {
                     if let request = vaultTasks.request { VaultTaskView(request: request).id(request.id) }
                     else if let request = fileTasks.request { FileTaskView(request: request).id(request.id) }
+                    else if page == .lanSharing { LanSharingPageView() }
                     else if page == .menu { QuickMenuPreferencesView() }
                     else if page == .vault { VaultPageView() }
                     else { SettingsView(page: page, updateRequestID: updateRequestID) }
@@ -84,6 +88,7 @@ public struct ContentView: View {
             } else if SettingsActionStorage.shared.consumeGeneralPageRequest() {
                 page = .general
             }
+            showLanSharingIfRequested()
         }
         .task { await refreshStatus() }
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
@@ -99,10 +104,17 @@ public struct ContentView: View {
             updateRequestID = AppUpdateService.shared.preferencesRequestID
             _ = AppUpdateService.shared.consumePreferencesRequest()
         }
+        .onChange(of: lanSharing.showRequested) { _, _ in showLanSharingIfRequested() }
         .onChange(of: page) { _, page in
             if page != .general { updateRequestID = 0 }
         }
         .onReceive(NotificationCenter.default.publisher(for: L10n.languageChangedNotification)) { _ in languageEpoch += 1 }
+    }
+
+    private func showLanSharingIfRequested() {
+        guard lanSharing.showRequested else { return }
+        lanSharing.showRequested = false
+        page = .lanSharing
     }
 
     private var header: some View {

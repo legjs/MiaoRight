@@ -14,13 +14,14 @@ cd "$(dirname "$0")/.."
 
 ARCH="${MIAORIGHT_BUILD_ARCH:-$(uname -m)}"
 case "$ARCH" in
-  arm64) SEVEN_ZIP="ThirdParty/7zip/7zz" ;;
-  x86_64) SEVEN_ZIP="ThirdParty/7zip/7zz-x86_64" ;;
+  arm64) DUFS="ThirdParty/dufs/dufs-aarch64"; SEVEN_ZIP="ThirdParty/7zip/7zz" ;;
+  x86_64) DUFS="ThirdParty/dufs/dufs-x86_64"; SEVEN_ZIP="ThirdParty/7zip/7zz-x86_64" ;;
   *) echo "Unsupported macOS architecture: $ARCH" >&2; exit 1 ;;
 esac
 
 # Verify the pinned 7-Zip binaries and notices before building.
 (cd ThirdParty/7zip && shasum -a 256 -c SHA256SUMS)
+(cd ThirdParty/dufs && shasum -a 256 -c SHA256SUMS)
 
 SWIFT_BUILD_ARGS=(-c "$CONFIG" --triple "$ARCH-apple-macosx14.0")
 if [[ -n "${MIAORIGHT_BUILD_JOBS:-}" ]]; then
@@ -33,7 +34,7 @@ fi
 swift build "${SWIFT_BUILD_ARGS[@]}"
 BUILD_DIR="$(swift build "${SWIFT_BUILD_ARGS[@]}" --show-bin-path)"
 
-for binary in "$BUILD_DIR"/{MiaoRightApp,MiaoRightFinder,MiaoRightArchivePreview} "$SEVEN_ZIP"; do
+for binary in "$BUILD_DIR"/{MiaoRightApp,MiaoRightFinder,MiaoRightArchivePreview} "$SEVEN_ZIP" "$DUFS"; do
   if [[ "$(xcrun lipo -archs "$binary")" != "$ARCH" ]]; then
     echo "Expected a $ARCH binary: $binary" >&2
     exit 1
@@ -56,6 +57,14 @@ cp "$BUILD_DIR/MiaoRightArchivePreview" "$PREVIEW_APPEX/Contents/MacOS/"
 cp Packaging/Info-ArchivePreview.plist "$PREVIEW_APPEX/Contents/Info.plist"
 cp "$SEVEN_ZIP" "$APP/Contents/Helpers/7zz"
 chmod 755 "$APP/Contents/Helpers/7zz"
+cp "$DUFS" "$APP/Contents/Helpers/miaoright-dufs"
+chmod 755 "$APP/Contents/Helpers/miaoright-dufs"
+mkdir -p "$APP/Contents/Resources/ThirdParty/dufs/source"
+cp ThirdParty/dufs/{README.md,SHA256SUMS} "$APP/Contents/Resources/ThirdParty/dufs/"
+cp ThirdParty/dufs/source/{Cargo.toml,Cargo.lock,LICENSE-MIT,LICENSE-APACHE,README.md,SECURITY.md} "$APP/Contents/Resources/ThirdParty/dufs/source/"
+cp -R ThirdParty/dufs/source/{src,assets} "$APP/Contents/Resources/ThirdParty/dufs/source/"
+if [[ -d ThirdParty/dufs/licenses ]]; then cp -R ThirdParty/dufs/licenses "$APP/Contents/Resources/ThirdParty/dufs/"; fi
+
 cp ThirdParty/7zip/{License.txt,COPYING.LGPL.txt,readme.txt,README.md,SHA256SUMS,7z2606-src.tar.xz} "$APP/Contents/Resources/ThirdParty/7zip/"
 
 # 每次构建自动导出标准 ICNS 与菜单栏 1x/2x 模板，避免只在本机手工设置图标。
@@ -75,6 +84,7 @@ printf 'BNDL????' > "$APPEX/Contents/PkgInfo"
 
 # 本地化目录:让系统按 AppleLanguages 渲染菜单栏语言(空目录即可)
 mkdir -p "$APP/Contents/Resources/en.lproj" "$APP/Contents/Resources/zh-Hans.lproj"
+for LANGUAGE in en zh-Hans; do cp "Packaging/$LANGUAGE.lproj/InfoPlist.strings" "$APP/Contents/Resources/$LANGUAGE.lproj/"; done
 
 cp Packaging/Info-FinderSync.plist "$APPEX/Contents/Info.plist"
 cp Packaging/Info-App.plist "$APP/Contents/Info.plist"
@@ -98,6 +108,8 @@ if [[ "${MIAORIGHT_REQUIRE_STABLE_SIGNING:-0}" == "1" && "$IDENTITY" == "-" ]]; 
 fi
 
 # 先签嵌套工具再签外层 App；源码及许可同时随包提供。
+codesign --force --identifier com.miaoright.app.dufs --sign "$IDENTITY" "$APP/Contents/Helpers/miaoright-dufs"
+
 codesign --force --identifier com.miaoright.app.7zip --sign "$IDENTITY" "$APP/Contents/Helpers/7zz"
 
 codesign --force --identifier com.miaoright.app.FinderSync --sign "$IDENTITY" \

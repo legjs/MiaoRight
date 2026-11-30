@@ -117,6 +117,13 @@ public final class ScriptStore {
         loadCategories()
         loadScripts()
         ensureDestinationActionsAvailable()
+        if !AppGroup.isIsolated { _ = LanSharingStore.shared }
+        let sharingMigrationKey = "lanSharing.didEnableFinderAction"
+        if !AppGroup.standardDefaults.bool(forKey: sharingMigrationKey),
+           let action = ScriptLibrary.libraryScript(named: "加入局域网共享…") {
+            setLibraryScript(action, isEnabled: true)
+            AppGroup.standardDefaults.set(true, forKey: sharingMigrationKey)
+        }
     }
 
     /// Older installs keep Move To/Copy To disabled, but the context menu

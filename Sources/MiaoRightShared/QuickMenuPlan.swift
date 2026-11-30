@@ -79,6 +79,7 @@ public enum QuickMenuPlan {
     }
 
     public static func title(_ action: QuickMenuAction) -> String {
+        if action.name == "加入局域网共享…" { return L10n.text("加入局域网共享", "Add to LAN Sharing") }
         if let shortcut = QuickFileShortcut(content: action.content) { return shortcut.title }
         if destinationPickerKind(action) != nil { return L10n.text("其他位置…", "Other Location…") }
         if action.name == "复制路径" { return L10n.text("复制文件路径", "Copy File Path") }
@@ -119,6 +120,7 @@ public enum QuickMenuPlan {
             let pickers = actions.filter { destinationPickerKind($0) == kind }
             append(shortcuts + pickers, title: kind.menuTitle, icon: kind.icon)
         }
+        append(actions.filter { $0.name == "加入局域网共享…" }, icon: "network")
         append(actions.filter { !consumed.contains($0.id) },
                title: L10n.text("更多操作", "More Actions"), icon: "ellipsis.circle")
         return result

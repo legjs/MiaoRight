@@ -216,3 +216,6 @@ scripts/*.swift
 .claude/gate-*.json
 .claude/gate-*.jsonl
 # END PROJECT-SPECIFIC .gitignore
+
+# Local Dufs helper compiler output
+ThirdParty/dufs/source/target/

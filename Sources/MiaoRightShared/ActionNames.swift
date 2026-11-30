@@ -11,6 +11,7 @@ public enum ActionNames {
         "移动到…": "Move to…",
         "复制到…": "Copy to…",
         "隔空投送…": "AirDrop…",
+        "加入局域网共享…": "Add to LAN Sharing…",
         "彻底删除": "Delete Permanently",
         // 新建文件
         "新建 TXT 文档": "New TXT File",
@@ -125,6 +126,7 @@ public enum ActionNames {
 
     /// 动作描述(动作库中的说明文字)
     static let descriptions: [String: String] = [
+        "将所选文件或目录加入局域网网页共享，为用户设置访问权限": "Share selected files or folders over the LAN with per-user permissions",
         "在当前文件夹新建空白文本文档": "Create an empty text document here",
         "在当前文件夹新建 Markdown 笔记": "Create a Markdown note here",
         "在当前文件夹新建富文本文档": "Create a rich text document here",

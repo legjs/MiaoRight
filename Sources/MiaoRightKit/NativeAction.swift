@@ -98,6 +98,7 @@ enum NativeAction: String, CaseIterable {
     case compressionOptions = "压缩…"
     case extractArchive = "解压"
     case batchRenamePreview = "批量重命名…"
+    case addToLanSharing = "加入局域网共享…"
     case addToVault = "加入保险箱"
     case lockFile = "锁定文件"
     case unlockFile = "解锁文件"
@@ -286,7 +287,7 @@ enum NativeActionExecutor {
             return try extract7Z(urls)
         case .extractArchive:
             return try extractAnyArchive(urls)
-        case .compressionOptions, .batchRenamePreview, .addToVault:
+        case .compressionOptions, .batchRenamePreview, .addToVault, .addToLanSharing:
             throw ScriptError.executionFailed(L10n.text("请从 Finder 菜单打开此操作，并在预览页面确认执行。", "Open this action from Finder and confirm it in the preview page."))
         case .lockFile:
             return try setLockedFlag(urls, locked: true)

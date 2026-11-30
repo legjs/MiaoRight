@@ -120,7 +120,7 @@ enum ScriptLibrary {
     /// 首次安装默认开启的动作(其余动作可在库中按需开启)。
     static let defaultEnabledActions: Set<String> = [
         "复制路径", "在终端中打开", ActionID.cut, ActionID.paste, "移动到…", "复制到…",
-        "压缩…", "解压到当前文件夹"
+        "压缩…", "解压到当前文件夹", "加入局域网共享…"
     ]
 
     // MARK: - 顶层动作(剪切/粘贴/移动到/复制到/隔空投送/彻底删除)

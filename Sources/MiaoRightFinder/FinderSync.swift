@@ -111,6 +111,8 @@ class FinderSync: FIFinderSync {
         let scripts = loadScripts()
         let selectedURLs = resolvedSelectionURLs()
         let selectionCount = selectedURLs.count
+        let sharedPaths = LanSharingIndex.load()
+        let alreadyShared = selectedURLs.filter { sharedPaths.contains(LanSharingIndex.path(for: $0)) }
 
         let applicable = scripts.filter { script in
             guard script.isEnabled else { return false }
@@ -145,7 +147,30 @@ class FinderSync: FIFinderSync {
         })
         func append(_ entry: QuickMenuAction, to target: NSMenu, appTitle: Bool = false) {
             guard let script = byID[entry.id] else { return }
-            let title = appTitle ? QuickMenuPlan.applicationTitle(entry) : QuickMenuPlan.title(entry)
+            var title = appTitle ? QuickMenuPlan.applicationTitle(entry) : QuickMenuPlan.title(entry)
+            if entry.name == LanSharingIndex.actionName, !alreadyShared.isEmpty {
+                if alreadyShared.count == selectionCount, selectionCount == 1 {
+                    let status = NSMenuItem(title: L10n.text("已加入局域网共享", "Added to LAN Sharing"), action: nil, keyEquivalent: "")
+                    status.image = NSImage(systemSymbolName: "checkmark.circle", accessibilityDescription: nil)
+                    status.isEnabled = false
+                    target.addItem(status)
+                    return
+                }
+                let statusTitle = L10n.text("已共享（\(alreadyShared.count) 项）", "Already Shared (\(alreadyShared.count))")
+                let status = NSMenuItem(title: statusTitle, action: nil, keyEquivalent: "")
+                status.image = NSImage(systemSymbolName: "checkmark.circle", accessibilityDescription: nil)
+                let names = NSMenu(title: statusTitle)
+                names.autoenablesItems = false
+                for url in alreadyShared {
+                    let name = NSMenuItem(title: url.lastPathComponent, action: nil, keyEquivalent: "")
+                    name.isEnabled = false
+                    names.addItem(name)
+                }
+                status.submenu = names
+                target.addItem(status)
+                guard alreadyShared.count < selectionCount else { return }
+                title = L10n.text("加入局域网共享（\(selectionCount - alreadyShared.count) 项）", "Add to LAN Sharing (\(selectionCount - alreadyShared.count))")
+            }
             let item = NSMenuItem(title: title, action: #selector(executeScript(_:)), keyEquivalent: "")
             item.target = self
             item.tag = currentScripts.count
@@ -239,7 +264,11 @@ class FinderSync: FIFinderSync {
         guard tag >= 0, tag < currentScripts.count else { return }
         let script = currentScripts[tag]
 
-        let items = resolvedSelectionURLs()
+        var items = resolvedSelectionURLs()
+        if script.name == LanSharingIndex.actionName {
+            let sharedPaths = LanSharingIndex.load()
+            items.removeAll { sharedPaths.contains(LanSharingIndex.path(for: $0)) }
+        }
         guard !items.isEmpty else { return }
         let paths = items.map(\.path)
 

@@ -502,6 +502,8 @@ extension ScriptLibrary {
                       description: "选择 ZIP、7Z 或 TAR.GZ 格式，可为 ZIP / 7Z 设置密码"),
         LibraryScript(name: "批量重命名…", type: .bash, content: "# Runs natively via MiaoRight (Batch rename preview).", icon: "pencil", appliesTo: .allItems, category: .organize,
                       description: "预览文字替换、前后缀与编号，检查冲突后再执行", confirmBeforeRun: true),
+        LibraryScript(name: "加入局域网共享…", type: .bash, content: "# Runs natively via MiaoRight (Add to LAN sharing).", icon: "network", appliesTo: .allItems, category: .share,
+                      description: "将所选文件或目录加入局域网网页共享，为匿名访客或用户组设置访问权限"),
         LibraryScript(name: "加入保险箱", type: .bash, content: "# Runs natively via MiaoRight (Add to vault).", icon: "lock.shield", appliesTo: .allItems, category: .organize,
                       description: "把文件或文件夹移入加密保险箱，原位置不再保留", confirmBeforeRun: true),
         LibraryScript(
