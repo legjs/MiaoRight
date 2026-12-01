@@ -68,22 +68,18 @@ struct SettingsView: View {
                           detail: L10n.text("粘贴后，⌘V 仍可粘贴原来的内容", "Afterward, ⌘V still pastes the original clipboard")) {
                 HotkeyRecorderView(shortcut: .previousItem)
             }
-            PreferenceRow(title: L10n.text("选中后直接粘贴", "Paste on Select"), icon: "return", detail: L10n.text("关闭时只复制，再按 ⌘V 粘贴", "When off, copy first, then press ⌘V to paste")) {
-                Toggle(L10n.text("选中后直接粘贴", "Paste on Select"), isOn: $autoPaste).labelsHidden().toggleStyle(.switch)
-            }
-            if !authorized {
-                HStack(alignment: .top, spacing: 9) {
-                    Image(systemName: "info.circle").foregroundStyle(.secondary)
-                    Text(accessibilityNeedsRestart
-                        ? L10n.text("辅助功能已开启，重启妙右后即可直接粘贴。", "Accessibility is enabled. Reopen MiaoRight to use direct paste.")
-                        : L10n.text("直接粘贴需要辅助功能权限。仍可从面板复制后按 ⌘V。", "Direct paste needs Accessibility permission. You can still copy from the panel and press ⌘V."))
-                        .font(.system(size: 12)).foregroundStyle(.secondary)
-                    Spacer(minLength: 8)
-                    Button(accessibilityNeedsRestart ? L10n.text("重启妙右", "Reopen") : L10n.text("去授权", "Authorize")) {
-                        if accessibilityNeedsRestart { PermissionGuide.shared.reopenApp() }
-                        else { AutoPaste.openAuthorizationSettings() }
-                    }.controlSize(.small)
-                }.padding(.vertical, 13)
+            PreferenceRow(title: L10n.text("选中后直接粘贴", "Paste on Select"), icon: "return",
+                          detail: accessibilityNeedsRestart
+                              ? L10n.text("辅助功能已开启，重启妙右后生效。", "Accessibility is enabled; reopen MiaoRight to apply.")
+                              : (authorized ? L10n.text("在面板中选中记录即可直接粘贴", "Select an item in the panel to paste it directly")
+                                            : L10n.text("需要辅助功能授权", "Requires Accessibility permission"))) {
+                if authorized {
+                    Toggle(L10n.text("选中后直接粘贴", "Paste on Select"), isOn: $autoPaste).labelsHidden().toggleStyle(.switch)
+                } else if accessibilityNeedsRestart {
+                    Button(L10n.text("重启妙右", "Reopen MiaoRight")) { PermissionGuide.shared.reopenApp() }
+                } else {
+                    Button(L10n.text("去授权", "Authorize")) { AutoPaste.openAuthorizationSettings() }
+                }
             }
             PreferenceRow(title: L10n.text("历史保留时间", "Keep History For"), icon: "calendar", detail: L10n.text("超出保留时间的记录会自动清除", "Older records are removed automatically")) {
                 Picker(L10n.text("历史保留时间", "Keep History For"), selection: Binding(get: { history.retentionDays }, set: { history.setRetentionDays($0) })) {
