@@ -86,5 +86,97 @@
     }
   }
 
+  // 版本号、下载地址与校验文件默认写死在页面里；
+  // 这里异步读取最新 Release，成功后原地替换，失败则保留静态值。
+  const RELEASES_API = 'https://api.github.com/repos/legjs/MiaoRight/releases/latest';
+  const RELEASE_CACHE_KEY = 'miaoright.latestRelease';
+  const RELEASE_CACHE_TTL = 15 * 60 * 1000;
+
+  function readCachedRelease() {
+    try {
+      const raw = window.localStorage.getItem(RELEASE_CACHE_KEY);
+      if (!raw) return null;
+      const cached = JSON.parse(raw);
+      if (!cached || !cached.tag || !cached.fetchedAt) return null;
+      if (Date.now() - cached.fetchedAt > RELEASE_CACHE_TTL) return null;
+      return cached;
+    } catch (_) { return null; }
+  }
+
+  function storeCachedRelease(release) {
+    try { window.localStorage.setItem(RELEASE_CACHE_KEY, JSON.stringify(release)); } catch (_) { /* storage may be unavailable */ }
+  }
+
+  async function loadLatestRelease() {
+    const cached = readCachedRelease();
+    if (cached) return cached;
+    try {
+      const response = await fetch(RELEASES_API, { headers: { Accept: 'application/vnd.github+json' } });
+      if (!response.ok) return null;
+      const data = await response.json();
+      const release = {
+        tag: data.tag_name || '',
+        assets: (data.assets || []).map(function (asset) {
+          return { name: asset.name || '', url: asset.browser_download_url || '' };
+        }),
+        fetchedAt: Date.now()
+      };
+      if (!/^v\d+\.\d+\.\d+/.test(release.tag)) return null;
+      storeCachedRelease(release);
+      return release;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  function applyLatestRelease(release) {
+    const tag = release.tag;
+    const version = tag.replace(/^v/, '');
+    const assetURL = function (suffix) {
+      const match = release.assets.find(function (asset) { return asset.name.slice(-suffix.length) === suffix; });
+      return match ? match.url : '';
+    };
+
+    const subtitle = document.querySelector('.download-sub');
+    if (subtitle) {
+      subtitle.textContent = isEnglish
+        ? 'Version ' + version + ', for macOS 14 and later.'
+        : version + ' 版，适用于 macOS 14 及以上。';
+    }
+
+    const description = document.querySelector('meta[name="description"]');
+    if (description) {
+      description.setAttribute('content', description.getAttribute('content').replace(/\d+\.\d+\.\d+/, version));
+    }
+
+    for (const link of document.querySelectorAll('a[href*="/releases/"]')) {
+      link.setAttribute('href', link.getAttribute('href').replace(/(releases\/(?:tag|download)\/)v\d+\.\d+\.\d+/, '$1' + tag));
+    }
+
+    for (const link of document.querySelectorAll('a[data-arch]')) {
+      const url = assetURL('-' + link.dataset.arch + '.dmg');
+      if (url) {
+        link.dataset.dmg = url;
+        link.setAttribute('href', url);
+      }
+    }
+
+    const sums = assetURL('SHA256SUMS');
+    if (sums) {
+      for (const link of document.querySelectorAll('a[href*="SHA256SUMS"]')) link.setAttribute('href', sums);
+    }
+
+    for (const code of document.querySelectorAll('code')) {
+      code.textContent = code.textContent.replace(/v\d+\.\d+\.\d+/g, tag);
+    }
+
+    const selected = document.querySelector('input[name="architecture"]:checked');
+    if (selected) selectArchitecture(selected.value);
+  }
+
+  loadLatestRelease().then(function (release) {
+    if (release) applyLatestRelease(release);
+  });
+
   recommendArchitecture();
 }());
