@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Download MiaoRight</title>
-  <meta name="description" content="Download MiaoRight 0.1.11 for your Mac.">
+  <meta name="description" content="Download MiaoRight 0.1.12 for your Mac.">
   <link rel="stylesheet" href="../style.css">
   <script src="../download.js" defer></script>
 </head>
@@ -25,7 +25,7 @@
   </header>
   <main class="download-main">
     <h1>Download MiaoRight</h1>
-    <p class="download-sub">Version 0.1.11, for macOS 14 and later.</p>
+    <p class="download-sub">Version 0.1.12, for macOS 14 and later.</p>
     <p class="download-note">For a first install, download the DMG. The ZIP is used for in-app updates.</p>
     <section class="download-box" aria-labelledby="chip-heading">
       <h2 id="chip-heading">Choose your version</h2>
@@ -39,13 +39,13 @@
         <a class="btn btn-primary" id="download-button">Download DMG</a>
       </div>
       <div class="download-links" aria-label="All downloads">
-        <a data-arch="arm64" data-dmg="https://github.com/legjs/MiaoRight/releases/download/v0.1.11/MiaoRight-v0.1.11-arm64.dmg" href="https://github.com/legjs/MiaoRight/releases/download/v0.1.11/MiaoRight-v0.1.11-arm64.dmg"><span>Download for Apple silicon</span><small>arm64 · DMG</small></a>
-        <a data-arch="x86_64" data-dmg="https://github.com/legjs/MiaoRight/releases/download/v0.1.11/MiaoRight-v0.1.11-x86_64.dmg" href="https://github.com/legjs/MiaoRight/releases/download/v0.1.11/MiaoRight-v0.1.11-x86_64.dmg"><span>Download for Intel</span><small>x86_64 · DMG</small></a>
+        <a data-arch="arm64" data-dmg="https://github.com/legjs/MiaoRight/releases/download/v0.1.12/MiaoRight-v0.1.12-arm64.dmg" href="https://github.com/legjs/MiaoRight/releases/download/v0.1.12/MiaoRight-v0.1.12-arm64.dmg"><span>Download for Apple silicon</span><small>arm64 · DMG</small></a>
+        <a data-arch="x86_64" data-dmg="https://github.com/legjs/MiaoRight/releases/download/v0.1.12/MiaoRight-v0.1.12-x86_64.dmg" href="https://github.com/legjs/MiaoRight/releases/download/v0.1.12/MiaoRight-v0.1.12-x86_64.dmg"><span>Download for Intel</span><small>x86_64 · DMG</small></a>
       </div>
     </section>
     <p class="download-next"><a class="btn btn-quiet" href="#install">After downloading ↓</a></p>
-    <p class="download-note">Installers are hosted on <a href="https://github.com/legjs/MiaoRight/releases/tag/v0.1.11" target="_blank" rel="noopener noreferrer">GitHub Releases</a>. No account needed.</p>
-    <p class="download-note">This build is signed with the project's stable self-signed certificate and is not notarized by Apple. If macOS blocks the first launch, follow the <a href="#first-open">opening guide</a>.<a href="https://github.com/legjs/MiaoRight/releases/download/v0.1.11/SHA256SUMS">Download SHA-256 checksums</a></p>
+    <p class="download-note">Installers are hosted on <a href="https://github.com/legjs/MiaoRight/releases/tag/v0.1.12" target="_blank" rel="noopener noreferrer">GitHub Releases</a>. No account needed.</p>
+    <p class="download-note">This build is signed with the project's stable self-signed certificate and is not notarized by Apple. If macOS blocks the first launch, follow the <a href="#first-open">opening guide</a>.<a href="https://github.com/legjs/MiaoRight/releases/download/v0.1.12/SHA256SUMS">Download SHA-256 checksums</a></p>
     <p class="download-note">To update, quit MiaoRight and replace <strong>/Applications/MiaoRight.app</strong>. In-app updates from the production-signed build replace that path in place; running a new copy from Downloads will not overwrite a production install.</p>
     <section class="install-help" id="install" aria-labelledby="install-heading">
       <h2 id="install-heading">Install and first-time setup</h2>
@@ -96,9 +96,9 @@
             <p>Only if you trust the source, the ZIP checksum matches, and there is no malware warning, continue with the download quarantine note below.</p>
             <details class="guide-detail">
               <summary>Verify the download and remove the quarantine flag</summary>
-              <p>Download the ZIP and <a href="https://github.com/legjs/MiaoRight/releases/download/v0.1.11/SHA256SUMS">SHA256SUMS</a>, open SHA256SUMS in TextEdit, open Terminal from Applications → Utilities, and compare the command output with the line for the same ZIP filename.</p>
+              <p>Download the ZIP and <a href="https://github.com/legjs/MiaoRight/releases/download/v0.1.12/SHA256SUMS">SHA256SUMS</a>, open SHA256SUMS in TextEdit, open Terminal from Applications → Utilities, and compare the command output with the line for the same ZIP filename.</p>
               <pre><code>cd ~/Downloads
-shasum -a 256 MiaoRight-v0.1.11-*.zip</code></pre>
+shasum -a 256 MiaoRight-v0.1.12-*.zip</code></pre>
               <p>After moving the app to Applications, verify its signature. If Terminal returns to the prompt with no output, the check passed. If it reports an error, download again or report it to the project.</p>
               <pre><code>codesign --verify --deep --strict "/Applications/MiaoRight.app"</code></pre>
               <p>If both checks pass, you can remove the download quarantine flag from <strong>this copy of MiaoRight</strong> with the command below, then try opening it again. This bypasses the download quarantine check for that copy; use it only for a copy you trust.</p>
