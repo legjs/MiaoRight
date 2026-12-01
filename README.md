@@ -4,6 +4,8 @@ English · [简体中文](README.zh-CN.md) · [Website](https://legjs.github.io/
 
 MiaoRight is a lightweight Finder and clipboard utility for Apple silicon and Intel Macs running macOS 14 or later. Use Finder’s context menu to open, move, and organize files, and use the clipboard panel to find, paste, or save items you copied earlier.
 
+If you are looking for a **macOS Finder context menu** enhancer or a **clipboard history app for Mac**, MiaoRight covers both: a stable Finder right-click menu with copy path, open with app, open in Terminal, and the cut-and-paste that macOS Finder is missing, plus a searchable clipboard history panel.
+
 The app uses SwiftUI and AppKit with native Finder Sync and Quick Look extensions. It supports English and Simplified Chinese and can follow the system language. Appearance can follow the system or use Light or Dark mode.
 
 ## Build and get started
