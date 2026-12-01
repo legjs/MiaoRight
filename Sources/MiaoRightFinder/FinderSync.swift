@@ -166,14 +166,14 @@ class FinderSync: FIFinderSync {
             if entry.name == LanSharingIndex.actionName, !alreadyShared.isEmpty {
                 if alreadyShared.count == selectionCount, selectionCount == 1 {
                     let status = NSMenuItem(title: L10n.text("已加入局域网共享", "Added to LAN Sharing"), action: nil, keyEquivalent: "")
-                    status.image = NSImage(systemSymbolName: "checkmark.circle", accessibilityDescription: nil)
+                    status.image = tintedSFSymbol(name: "checkmark.circle", accessibilityDescription: nil)
                     status.isEnabled = false
                     target.addItem(status)
                     return
                 }
                 let statusTitle = L10n.text("已共享（\(alreadyShared.count) 项）", "Already Shared (\(alreadyShared.count))")
                 let status = NSMenuItem(title: statusTitle, action: nil, keyEquivalent: "")
-                status.image = NSImage(systemSymbolName: "checkmark.circle", accessibilityDescription: nil)
+                status.image = tintedSFSymbol(name: "checkmark.circle", accessibilityDescription: nil)
                 let names = NSMenu(title: statusTitle)
                 names.autoenablesItems = false
                 for url in alreadyShared {
@@ -198,14 +198,14 @@ class FinderSync: FIFinderSync {
                     let option = NSMenuItem(title: choice.title, action: action, keyEquivalent: "")
                     option.target = self
                     option.tag = item.tag
-                    option.image = NSImage(systemSymbolName: choice.icon, accessibilityDescription: nil)
+                    option.image = tintedSFSymbol(name: choice.icon, accessibilityDescription: nil)
                     submenu.addItem(option)
                 }
                 item.action = nil
                 item.submenu = submenu
             }
             item.isEnabled = script.name != ActionID.paste || CutClipboard.load() != nil
-            item.image = NSImage(systemSymbolName: entry.icon, accessibilityDescription: nil)
+            item.image = tintedSFSymbol(name: entry.icon, accessibilityDescription: nil)
             if script.name == ActionID.deletePermanently {
                 item.attributedTitle = NSAttributedString(string: title, attributes: [.foregroundColor: NSColor.systemRed])
             }
@@ -218,7 +218,7 @@ class FinderSync: FIFinderSync {
                 let isApps = section.actions.allSatisfy { QuickMenuPlan.isApplication(name: $0.name, content: $0.content) }
                 for entry in section.actions { append(entry, to: submenu, appTitle: isApps) }
                 let item = NSMenuItem(title: title, action: nil, keyEquivalent: "")
-                item.image = NSImage(systemSymbolName: section.icon, accessibilityDescription: nil)
+                item.image = tintedSFSymbol(name: section.icon, accessibilityDescription: nil)
                 item.submenu = submenu
                 menu.addItem(item)
             } else {
@@ -379,7 +379,7 @@ class FinderSync: FIFinderSync {
         guard let symbol = NSImage(systemSymbolName: name, accessibilityDescription: accessibilityDescription) else {
             return nil
         }
-        let dark = NSApp.effectiveAppearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
+        let dark = NSAppearance.current.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
         let color = dark ? NSColor.white : NSColor.black
         let configured = symbol.withSymbolConfiguration(.init(paletteColors: [color])) ?? symbol
         let size = NSSize(width: 16, height: 16)

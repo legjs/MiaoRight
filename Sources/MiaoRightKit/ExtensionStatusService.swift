@@ -1,3 +1,4 @@
+import AppKit
 import Foundation
 #if canImport(SwiftUI)
     import SwiftUI
@@ -44,21 +45,25 @@ enum ExtensionStatusService {
         return parsePluginKitEnabled(output)
     }
 
-    /// Check if the extension process is currently running
+    /// Check if the extension process is currently running by matching the
+    /// exact executable path in the process table.
     static func isExtensionRunning() -> Bool {
         let process = Process()
         let pipe = Pipe()
 
-        process.executableURL = URL(fileURLWithPath: "/usr/bin/pgrep")
-        process.arguments = ["-f", "MiaoRightFinder.appex/Contents/MacOS/MiaoRightFinder"]
+        process.executableURL = URL(fileURLWithPath: "/bin/sh")
+        process.arguments = ["-c", "ps -ax -o command= | grep -F 'MiaoRightFinder.appex/Contents/MacOS/MiaoRightFinder'"]
         process.standardOutput = pipe
-        process.standardError = pipe
+        process.standardError = FileHandle.nullDevice
 
         do {
             try process.run()
             process.waitUntilExit()
-
-            return process.terminationStatus == 0
+            guard process.terminationStatus == 0 else { return false }
+            let commands = String(data: pipe.fileHandleForReading.readDataToEndOfFile(), encoding: .utf8) ?? ""
+            return commands.split(whereSeparator: \.isNewline).contains { line in
+                line.contains("MiaoRightFinder.appex/Contents/MacOS/MiaoRightFinder")
+            }
         } catch {
             return false
         }
