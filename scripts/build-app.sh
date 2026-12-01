@@ -60,12 +60,15 @@ chmod 755 "$APP/Contents/Helpers/7zz"
 cp "$DUFS" "$APP/Contents/Helpers/miaoright-dufs"
 chmod 755 "$APP/Contents/Helpers/miaoright-dufs"
 mkdir -p "$APP/Contents/Resources/ThirdParty/dufs/source"
-cp ThirdParty/dufs/{README.md,SHA256SUMS} "$APP/Contents/Resources/ThirdParty/dufs/"
+cp ThirdParty/dufs/{README.md,SHA256SUMS,SOURCE-OFFER.txt} "$APP/Contents/Resources/ThirdParty/dufs/"
+# Dufs 源码只保留入口与清单，内嵌静态资源不随包分发；
+# 各 crate 的许可文本合并成一份去重后的 NOTICES，避免 166 份重复副本。
 cp ThirdParty/dufs/source/{Cargo.toml,Cargo.lock,LICENSE-MIT,LICENSE-APACHE,README.md,SECURITY.md} "$APP/Contents/Resources/ThirdParty/dufs/source/"
-cp -R ThirdParty/dufs/source/{src,assets} "$APP/Contents/Resources/ThirdParty/dufs/source/"
-if [[ -d ThirdParty/dufs/licenses ]]; then cp -R ThirdParty/dufs/licenses "$APP/Contents/Resources/ThirdParty/dufs/"; fi
+cp -R ThirdParty/dufs/source/src "$APP/Contents/Resources/ThirdParty/dufs/source/"
+./scripts/generate-notices.sh "$APP/Contents/Resources/ThirdParty/THIRD-PARTY-NOTICES.txt"
 
-cp ThirdParty/7zip/{License.txt,COPYING.LGPL.txt,readme.txt,README.md,SHA256SUMS,7z2606-src.tar.xz} "$APP/Contents/Resources/ThirdParty/7zip/"
+# 7-Zip 源码压缩包不再随包分发；LGPL 要求的源码由仓库链接加书面要约提供。
+cp ThirdParty/7zip/{License.txt,COPYING.LGPL.txt,readme.txt,README.md,SHA256SUMS,SOURCE-OFFER.txt} "$APP/Contents/Resources/ThirdParty/7zip/"
 
 # 每次构建自动导出标准 ICNS 与菜单栏 1x/2x 模板，避免只在本机手工设置图标。
 ICON_OUTPUT="${MIAORIGHT_ICON_OUTPUT:-Resources/Icons}"

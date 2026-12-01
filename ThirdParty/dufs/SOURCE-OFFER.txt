@@ -1,0 +1,23 @@
+MiaoRight — Dufs source offer / 源码提供说明
+
+MiaoRight ships a modified build of Dufs as the LAN sharing helper.
+Dufs is dual-licensed under MIT OR Apache-2.0; MiaoRight adds
+src/miaoright.rs and a --miaoright entry point.
+
+妙右随包提供修改过的 Dufs 构建，用于局域网共享。Dufs 采用 MIT OR Apache-2.0
+双许可；妙右新增了 src/miaoright.rs 与 --miaoright 入口。
+
+Corresponding source code / 对应源码
+-----------------------------------
+Upstream: https://github.com/sigoden/dufs, v0.47.0,
+commit 225f2542670d8f5a58a9f5fe918791f0987759c8.
+MiaoRight changes and build scripts:
+
+  https://github.com/legjs/MiaoRight/tree/main/ThirdParty/dufs
+
+Rust and Cargo are only needed to rebuild the helper; app users do not
+need them. 重建辅助程序需要 Rust/Cargo，普通用户无需安装。
+
+This written offer is valid for at least three years from the release date
+of the version you installed.
+本说明自你安装的版本发布之日起至少三年内有效。

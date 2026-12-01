@@ -29,7 +29,7 @@ struct VaultPageView: View {
             }.frame(maxWidth: 640, alignment: .leading).padding(28).frame(maxWidth: .infinity)
         }
         .disabled(vault.isBusy)
-        .onAppear { vault.refreshState() }
+        .onAppear { vault.refreshStateDetached() }
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in vault.refreshState() }
     }
 

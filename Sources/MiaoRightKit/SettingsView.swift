@@ -23,6 +23,7 @@ struct SettingsView: View {
     @State private var confirmingClear = false
     @State private var error: String?
     @State private var fullDiskAccess = false
+    @State private var showAcknowledgements = false
     @AppStorage(AppPreferences.showActionNotificationsKey) private var showNotifications = true
     @AppStorage(ClipboardHistoryService.autoPasteKey) private var autoPaste = true
     @AppStorage(SharedDefaults.showOpenMainWindowMenuItemKey, store: SharedDefaults.userDefaults) private var showSettingsItem = true
@@ -184,6 +185,13 @@ struct SettingsView: View {
                 }
             }.disclosureGroupStyle(PreferenceDisclosureStyle(icon: "slider.horizontal.3", summary: L10n.text("菜单栏、Dock 与操作通知", "Menu bar, Dock, and action notifications")))
             AppUpdatePreferencesView().padding(.top, 20).id("software-update")
+            brandFooter.padding(.top, 24)
+        }
+    }
+
+    /// 品牌信息与开源鸣谢。鸣谢入口在版本号下方，整行可点，无折叠箭头。
+    private var brandFooter: some View {
+        VStack(alignment: .leading, spacing: 10) {
             HStack(spacing: 10) {
                 if let url = Bundle.main.url(forResource: "AppIcon", withExtension: "icns"), let icon = NSImage(contentsOf: url) {
                     Image(nsImage: icon).resizable().frame(width: 36, height: 36).accessibilityHidden(true)
@@ -192,12 +200,32 @@ struct SettingsView: View {
                     Text(L10n.text("妙右", "MiaoRight")).font(.system(size: 13, weight: .medium))
                     Text(L10n.text("版本 \(AppUpdateService.currentVersion)", "Version \(AppUpdateService.currentVersion)"))
                         .font(.system(size: 11)).foregroundStyle(.secondary)
-                    Text(L10n.text("© 2026 legjs 与 MiaoRight 贡献者 · MIT License", "© 2026 legjs and MiaoRight contributors · MIT License"))
-                        .font(.system(size: 10)).foregroundStyle(.tertiary)
                 }
                 Spacer()
-            }.padding(.top, 24)
+            }
+            acknowledgementsToggle
+            if showAcknowledgements {
+                OpenSourceAcknowledgements()
+                    .transition(.opacity)
+            }
+            Text(L10n.text("© 2026 legjs 与 MiaoRight 贡献者 · MIT License", "© 2026 legjs and MiaoRight contributors · MIT License"))
+                .font(.system(size: 10)).foregroundStyle(.tertiary)
         }
+    }
+
+    private var acknowledgementsToggle: some View {
+        Button {
+            withAnimation(.easeInOut(duration: 0.18)) { showAcknowledgements.toggle() }
+        } label: {
+            Text("Open Source Acknowledgements")
+                .font(.system(size: 11, weight: .medium))
+                .foregroundStyle(.secondary)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(.isButton)
+        .accessibilityValue(showAcknowledgements ? "Expanded" : "Collapsed")
     }
 
     private var systemPermissions: some View {

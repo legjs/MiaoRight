@@ -130,9 +130,10 @@ final class LanSharingStore {
         })
     }
 
-    func refreshAddresses() {
+    /// 地址枚举是同步系统调用，切页时从后台线程调用这里，再回主线程应用。
+    nonisolated static func snapshotAddresses() -> [LanNetworkAddress] {
         var head: UnsafeMutablePointer<ifaddrs>?
-        guard getifaddrs(&head) == 0 else { return }
+        guard getifaddrs(&head) == 0 else { return [] }
         defer { freeifaddrs(head) }
         var list: [LanNetworkAddress] = []
         var cursor = head
@@ -148,7 +149,15 @@ final class LanSharingStore {
             guard !address.hasPrefix("127."), address != "0.0.0.0" else { continue }
             if !list.contains(where: { $0.address == address }) { list.append(.init(interface: name, address: address)) }
         }
-        addresses = list.sorted { ($0.interface, $0.address) < ($1.interface, $1.address) }
+        return list.sorted { ($0.interface, $0.address) < ($1.interface, $1.address) }
+    }
+
+    func applyAddresses(_ list: [LanNetworkAddress]) {
+        addresses = list
+    }
+
+    func refreshAddresses() {
+        addresses = Self.snapshotAddresses()
     }
 
     private func networkChanged() {

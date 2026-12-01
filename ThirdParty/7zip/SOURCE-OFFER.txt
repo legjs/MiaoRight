@@ -1,0 +1,25 @@
+MiaoRight — 7-Zip source offer / 源码提供说明
+
+MiaoRight ships the official 7-Zip command-line tool (7zz) as a helper.
+7-Zip is licensed under the GNU LGPL, with the unRAR restriction described
+in License.txt.
+
+妙右随包提供官方 7-Zip 命令行工具（7zz）。7-Zip 采用 GNU LGPL 许可，
+unRAR 限制见 License.txt。
+
+Corresponding source code / 对应源码
+-----------------------------------
+Version: 26.06
+The complete corresponding source of the bundled helper is published at:
+
+  https://github.com/legjs/MiaoRight/tree/main/ThirdParty/7zip/7z2606-src.tar.xz
+
+该文件与随包 7zz 完全对应，校验值见本目录 SHA256SUMS。
+
+This written offer is valid for at least three years from the release date of
+the version you installed. If the link above becomes unavailable, open an
+issue at https://github.com/legjs/MiaoRight/issues and the source will be
+provided.
+
+本说明构成 LGPL 所要求的书面要约，自你安装的版本发布之日起至少三年内有效。
+若上述链接失效，可在 https://github.com/legjs/MiaoRight/issues 提出，我们会提供源码。

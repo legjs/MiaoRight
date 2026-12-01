@@ -262,7 +262,10 @@ struct QuickMenuPreferencesView: View {
     @State private var preview = false
     @State private var message: String?
     @State private var installedTerminals: [String] = []
-    @State private var cutState = CutClipboard.load()
+    @State private var cutState: CutClipboardState?
+    /// Terminal detection hits LaunchServices synchronously; cache per session
+    /// so switching back to this page does not repeat the query.
+    @State private static var cachedInstalledTerminals: [String]?
 
     private var enabledApps: [Script] { store.scripts.filter { $0.isEnabled && QuickMenuPlan.isApplication(name: $0.name, content: $0.content) } }
     private var extras: [Script] { store.scripts.filter { $0.isEnabled && !QuickAccessPreferences.isCore($0) } }
@@ -344,9 +347,9 @@ struct QuickMenuPreferencesView: View {
                 }
             }
         }
-        .onAppear { refreshApplications(); cutState = CutClipboard.load() }
-        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in refreshApplications(); cutState = CutClipboard.load() }
-        .onReceive(NotificationCenter.default.publisher(for: ScriptExecutor.executionCompletedNotification)) { _ in cutState = CutClipboard.load() }
+        .onAppear { refreshApplications(); reloadCutState() }
+        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in refreshApplications(); reloadCutState() }
+        .onReceive(NotificationCenter.default.publisher(for: ScriptExecutor.executionCompletedNotification)) { _ in reloadCutState() }
     }
 
     private var appSummary: String {
@@ -401,9 +404,28 @@ struct QuickMenuPreferencesView: View {
     }
     private func isEnabled(_ name: String) -> Bool { store.scripts.contains { $0.name == name && $0.isEnabled } }
     private func binding(_ name: String) -> Binding<Bool> { Binding(get: { isEnabled(name) }, set: { QuickAccessPreferences.setEnabled(name, enabled: $0, store: store) }) }
+    private func reloadCutState() {
+        Task.detached(priority: .utility) {
+            let state = CutClipboard.load()
+            await MainActor.run { cutState = state }
+        }
+    }
+
     private func refreshApplications() {
-        installedTerminals = QuickMenuPlan.terminalNames.filter { name in
-            (QuickAccessPreferences.bundles[name] ?? []).contains { NSWorkspace.shared.urlForApplication(withBundleIdentifier: $0) != nil }
+        if let cached = Self.cachedInstalledTerminals {
+            installedTerminals = cached
+            return
+        }
+        let bundles = QuickAccessPreferences.bundles
+        let names = QuickMenuPlan.terminalNames
+        Task.detached(priority: .utility) {
+            let found = names.filter { name in
+                (bundles[name] ?? []).contains { NSWorkspace.shared.urlForApplication(withBundleIdentifier: $0) != nil }
+            }
+            await MainActor.run {
+                Self.cachedInstalledTerminals = found
+                installedTerminals = found
+            }
         }
     }
     private func terminalTitle(_ name: String) -> String {

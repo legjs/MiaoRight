@@ -70,7 +70,15 @@ struct LanSharingPageView: View {
                     .font(.system(size: 11)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true).padding(.top, 24)
             }.padding(28).frame(maxWidth: 640).frame(maxWidth: .infinity)
         }
-        .onAppear { store.refreshAddresses(); portText = String(store.configuration.port) }
+        .onAppear {
+            portText = String(store.configuration.port)
+            // getifaddrs/getnameinfo are synchronous system calls; run them off
+            // the main thread so the page transition animation stays smooth.
+            Task.detached(priority: .utility) {
+                let list = LanSharingStore.snapshotAddresses()
+                await MainActor.run { store.applyAddresses(list) }
+            }
+        }
     }
 
     private var service: some View {

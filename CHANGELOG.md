@@ -4,6 +4,22 @@ All notable changes to MiaoRight are documented in this file.
 
 The format follows [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/), and this project uses [Semantic Versioning](https://semver.org/). 简体中文版见 [CHANGELOG.zh-CN.md](CHANGELOG.zh-CN.md)。
 
+## [0.1.14] - 2026-12-01
+
+### Added
+
+- The General page lists bundled open-source components with licenses and links under Open Source Acknowledgements, with the complete notices one click away.
+- Third-party license texts now ship as one deduplicated notices document; 7-Zip and Dufs source is offered by reference from the app.
+
+### Changed
+
+- Switching settings pages no longer stalls: terminal detection, network address lookup, and vault state checks run off the main thread, and terminal detection is cached per session.
+- The app bundle shrank from 22 MB to 17 MB by merging duplicate license files, compressing icon artwork without visible loss, and dropping duplicate source archives.
+
+### Fixed
+
+- Full Disk Access detection no longer opens protected files during launch, so the system no longer asks to access other apps' data on every start.
+
 ## [0.1.13] - 2026-12-01
 
 ### Added

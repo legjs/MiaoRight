@@ -56,7 +56,7 @@ open build/MiaoRight.app        # ⚠️ 必须用 open 启动,直接执行二�
 ## 关键机制
 
 - **动作即数据**:内置动作定义在 `MiaoRightKit/DefaultScripts.swift` + `ScriptCatalog.swift`(name 为唯一键,中文)。执行器按动作名分发:`NativeAction`(原生 Swift 实现)优先,脚本类动作回退 shell
-- **压缩解压**:ZIP、7Z、TAR.GZ、旧组合动作与新建 Excel/PPT 的 ZIP 打包统一走 `SevenZipArchive`。官方 arm64 与 x86_64 的 `7zz` 固定在 `ThirdParty/7zip`，构建前校验 SHA-256，按目标架构复制到 `Contents/Helpers` 并单独签名；许可和对应源码随包保留。先写入独立暂存目录，成功后发布；解压统一到旁边的新文件夹，不覆盖旧文件。TAR.GZ 分两步处理 TAR/gzip，ZIP 使用 Deflate；ZIP/7Z 解压密码通过 stdin 传递，不持久化。不得恢复系统 zip/ditto/tar 或依赖用户安装 Homebrew/Python 工具。
+- **压缩解压**:ZIP、7Z、TAR.GZ、旧组合动作与新建 Excel/PPT 的 ZIP 打包统一走 `SevenZipArchive`。官方 arm64 与 x86_64 的 `7zz` 固定在 `ThirdParty/7zip`，构建前校验 SHA-256，按目标架构复制到 `Contents/Helpers` 并单独签名；许可文本随包合并为 `ThirdParty/THIRD-PARTY-NOTICES.txt`（按内容去重），7-Zip 与 Dufs 的源码通过 `SOURCE-OFFER.txt` 指向本仓库对应路径提供，不再把源码压缩包打进分发包。先写入独立暂存目录，成功后发布；解压统一到旁边的新文件夹，不覆盖旧文件。TAR.GZ 分两步处理 TAR/gzip，ZIP 使用 Deflate；ZIP/7Z 解压密码通过 stdin 传递，不持久化。不得恢复系统 zip/ditto/tar 或依赖用户安装 Homebrew/Python 工具。
 - **压缩包预览**由 Quick Look 预览扩展独立读取目录，并显示在 Finder 的系统快速预览中。App 内不提供压缩包预览入口或快捷键。扩展只读，条目太多或读取超时会显示部分内容。目录加密的压缩包通过原有解压入口输入密码。
 - **跨进程协作**:扩展把执行请求写入 App Group 的 `pending_execution.json` → 主 App 的 `ScriptExecutor` 监听通知后认领执行;工作流请求带 `workflowId`
 - **单实例主窗口**:SwiftUI 使用 `WindowGroup(id: "main")` 保证主窗口唯一，冷启动时主窗口立即自动隐藏，应用以菜单栏形态静默运行；只有点击「设置…」、Dock 图标或右键设置入口时才通过 `WindowActionStorage.showMainWindow()` 显示主窗口并切到「通用」页，`openingMainWindow` 合并并发开窗请求避免重复窗口。菜单栏更新按钮直接弹更新对话框，不再打开设置页。不要恢复 SwiftUI 独立 Settings 场景或 New Window 菜单。

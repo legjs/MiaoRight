@@ -30,6 +30,7 @@ final class VaultStore {
     var lastError: String?
 
     /// 固定挂载点:镜像位置可变,挂载点保持确定性,便于崩溃恢复与加入/取出。
+    nonisolated static let mountPointStatic = AppGroup.containerURLWithFallback.appendingPathComponent("VaultMount", isDirectory: true)
     let mountPoint = AppGroup.containerURLWithFallback.appendingPathComponent("VaultMount", isDirectory: true)
     private var sessionPassword: String?
     private var idleTimer: Timer?
@@ -70,6 +71,24 @@ final class VaultStore {
         }
         state = Self.isVolumeMounted(at: mountPoint) ? .unlocked : .locked
         if state == .unlocked { refreshContents() } else { contents = [] }
+    }
+
+    /// 切页入口：卷状态检查涉及磁盘 IO，放到后台线程避免阻塞页面切换动画。
+    func refreshStateDetached() {
+        Task.detached(priority: .utility) { [weak self] in
+            let config = VaultConfig.current
+            let exists = config?.bundleExists ?? false
+            let mounted = exists && Self.isVolumeMounted(at: Self.mountPointStatic)
+            await MainActor.run {
+                guard let self else { return }
+                self.config = config
+                guard let config, exists else {
+                    self.state = .missing; self.contents = []; return
+                }
+                self.state = mounted ? .unlocked : .locked
+                if mounted { self.refreshContents() } else { self.contents = [] }
+            }
+        }
     }
 
     /// 挂载点是否真的挂着卷(而不是普通空目录)。
