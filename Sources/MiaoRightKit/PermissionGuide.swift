@@ -130,11 +130,14 @@ enum SystemPermissionChecks {
             let trusted = !AppGroup.isIsolated && AXIsProcessTrusted()
             let preflight = AppGroup.isIsolated ? true : TCCAccessProbe.isGranted("kTCCServiceAccessibility")
             let fdaPreflight = AppGroup.isIsolated ? true : TCCAccessProbe.isGranted("kTCCServiceSystemPolicyAllFiles")
+            // 完整磁盘访问没有公开查询 API，只能依赖 TCC 预检。
+            // 预检无法给出结论（nil）时视为未知，不当作未授权：
+            // 主动探测受保护文件会触发系统授权弹窗，已彻底移除。
             return SystemPermissionSnapshot(
                 finder: cachedFinder ?? ExtensionStatusService.checkStatus(),
                 accessibility: trusted,
                 accessibilityNeedsRestart: !trusted && preflight == true,
-                fullDiskAccess: fdaPreflight == true || (fdaPreflight == nil && FullDiskAccessProbe.isGranted())
+                fullDiskAccess: fdaPreflight != false
             )
         }.value
     }
@@ -154,26 +157,6 @@ enum TCCAccessProbe {
         case 1: return false
         default: return nil
         }
-    }
-}
-
-/// 完整磁盘访问权限没有公开 API。TCC 数据库在授权后才能真正打开，
-/// 未授权时 open 会被系统拒绝，因此用能否打开受保护文件判断。
-enum FullDiskAccessProbe {
-    static func isGranted() -> Bool {
-        guard !AppGroup.isIsolated else { return true }
-        let home = NSHomeDirectory()
-        let candidates = [
-            home + "/Library/Application Support/com.apple.TCC/TCC.db",
-            home + "/Library/Messages/chat.db",
-            home + "/Library/Safari/History.db"
-        ]
-        for path in candidates where FileManager.default.fileExists(atPath: path) {
-            guard let handle = FileHandle(forReadingAtPath: path) else { return false }
-            try? handle.close()
-            return true
-        }
-        return false
     }
 }
 

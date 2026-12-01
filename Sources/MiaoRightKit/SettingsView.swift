@@ -361,7 +361,6 @@ struct SettingsView: View {
         accessibilityNeedsRestart = !authorized && !AppGroup.isIsolated
             && TCCAccessProbe.isGranted("kTCCServiceAccessibility") == true
         fullDiskAccess = TCCAccessProbe.isGranted("kTCCServiceSystemPolicyAllFiles") == true
-            || FullDiskAccessProbe.isGranted()
         folders.refresh()
         loginState = AppPolicies.loginItemState()
         status = await Task.detached(priority: .utility) { ExtensionStatusService.checkStatus() }.value
