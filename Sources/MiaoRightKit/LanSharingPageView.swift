@@ -97,13 +97,6 @@ struct LanSharingPageView: View {
             } else {
                 PreferenceRow(title: L10n.text("当前 IP", "Current IP"), icon: "number", detail: L10n.text("没有可用的局域网地址。请连接 Wi‑Fi 或以太网。", "No LAN address available. Connect to Wi‑Fi or Ethernet.")) { EmptyView() }
             }
-            PreferenceRow(title: L10n.text("启动时自动开启", "Start on Launch"), icon: "power",
-                          detail: L10n.text("打开妙右时恢复上次的共享状态。", "Resume sharing when MiaoRight opens.")) {
-                Toggle(L10n.text("启动时自动开启", "Start on Launch"), isOn: Binding(
-                    get: { store.configuration.autoStart },
-                    set: { value in perform { try store.update { $0.autoStart = value } } }
-                )).labelsHidden().toggleStyle(.switch)
-            }
             PreferenceRow(title: L10n.text("共享网络", "Network"), icon: "wifi", detail: L10n.text("仅监听所选局域网地址。断开网络时暂停共享，地址变化时自动切换。", "Listen only on this address. Sharing pauses if the network disconnects and follows the same interface when its address changes.")) {
                 Picker(L10n.text("共享网络", "Network"), selection: Binding(get: { store.selectedIP }, set: { value in perform { try store.update { $0.bindIP = value } } })) {
                     if store.addresses.isEmpty {
