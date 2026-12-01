@@ -102,6 +102,9 @@ else
   AVAILABLE_IDENTITIES="$(security find-identity -p codesigning 2>/dev/null || true)"
 fi
 if [[ "$AVAILABLE_IDENTITIES" != *"\"$IDENTITY\""* ]]; then IDENTITY="-"; fi
+# Pin the designated requirement to the signing certificate so TCC grants survive rebuilds.
+CERT_HASH="$(security find-certificate -Z -c "$IDENTITY" 2>/dev/null | awk '/SHA-1 hash/{print $NF}')"
+LAN_SIGNING_REQUIREMENTS="=designated => identifier \"com.miaoright.app\" and certificate leaf = H\"$CERT_HASH\""
 if [[ "${MIAORIGHT_REQUIRE_STABLE_SIGNING:-0}" == "1" && "$IDENTITY" == "-" ]]; then
   echo "A stable signing identity is required but was not found." >&2
   exit 1
@@ -121,6 +124,7 @@ codesign --force --identifier com.miaoright.app.ArchivePreview --sign "$IDENTITY
 
 codesign --force --identifier com.miaoright.app --sign "$IDENTITY" \
   --entitlements Packaging/App.entitlements \
+  --requirements "$LAN_SIGNING_REQUIREMENTS" \
   "$APP"
 
 codesign --verify --deep --strict "$APP"
