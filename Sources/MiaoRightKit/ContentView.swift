@@ -135,7 +135,9 @@ public struct ContentView: View {
                             .padding(.horizontal, 14).padding(.vertical, 9)
                             .background {
                                 if page == entry {
-                                    Capsule().fill(Color(nsColor: .controlBackgroundColor).opacity(reduceTransparency ? 1 : 0.85))
+                                    Capsule()
+                                        .fill(Color.accentColor.opacity(reduceTransparency ? 0.9 : 0.22))
+                                        .overlay(Capsule().strokeBorder(Color.accentColor.opacity(0.55), lineWidth: 1))
                                         .shadow(color: .black.opacity(0.10), radius: 2, y: 1)
                                         .matchedGeometryEffect(id: "selectedPreference", in: navigationSelection)
                                 }
@@ -149,7 +151,7 @@ public struct ContentView: View {
                 }
             }
             .padding(4)
-            .background(Color.primary.opacity(0.055), in: Capsule())
+            .background(Color.primary.opacity(0.075), in: Capsule())
             .overlay(Capsule().strokeBorder(Color.primary.opacity(0.06), lineWidth: 0.5))
             .animation(reduceMotion ? nil : .spring(response: 0.25, dampingFraction: 1), value: page)
             .accessibilityElement(children: .contain)

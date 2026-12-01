@@ -97,9 +97,10 @@ struct LanSharingConfiguration: Codable, Equatable, Sendable {
     var users: [LanShareUser] = []
     var groups: [LanShareGroup] = []
     var shares: [LanSharedItem] = []
+    var autoStart = false
 
     init() {}
-    enum CodingKeys: String, CodingKey { case version, bindIP, port, maxUploadBytes, users, groups, shares }
+    enum CodingKeys: String, CodingKey { case version, bindIP, port, maxUploadBytes, users, groups, shares, autoStart }
     init(from decoder: Decoder) throws {
         let values = try decoder.container(keyedBy: CodingKeys.self)
         version = 2
@@ -113,6 +114,7 @@ struct LanSharingConfiguration: Codable, Equatable, Sendable {
         } else {
             migrateLegacyUserGrants()
         }
+        autoStart = try values.decodeIfPresent(Bool.self, forKey: .autoStart) ?? false
     }
 
     /// Earlier builds granted shares directly to accounts. Creating one

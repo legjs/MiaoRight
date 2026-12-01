@@ -95,7 +95,14 @@ final class LanSharingStore {
                 self.error = L10n.text("共享配置无法读取，原配置已保留。请恢复配置后再操作。", "Sharing settings could not be read. The original file was kept. Restore it before making changes.")
             }
         }
-        if configurationURL == nil { publishFinderIndex() }
+        if configurationURL == nil {
+            publishFinderIndex()
+            if configuration.autoStart, !AppGroup.isIsolated {
+                Task { @MainActor [weak self] in
+                    self?.start()
+                }
+            }
+        }
         refreshAddresses()
         guard !AppGroup.isIsolated else { return }
         let monitor = NWPathMonitor()

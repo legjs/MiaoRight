@@ -78,7 +78,13 @@ struct LanSharingPageView: View {
             PreferenceRow(title: store.status, icon: store.isRunning ? "network" : "network.slash", detail: store.isRunning ? L10n.text("其他设备可以用下面的地址访问。", "Other devices can use the address below.") : L10n.text("关闭后其他设备无法访问。", "Other devices cannot connect while sharing is off.")) {
                 if store.isStarting { ProgressView().controlSize(.small) }
                 Button(store.isRunning || store.isStarting ? L10n.text("停止共享", "Stop Sharing") : L10n.text("开启共享", "Start Sharing")) {
-                    if store.isRunning || store.isStarting { store.stop() } else { store.start() }
+                    if store.isRunning || store.isStarting {
+                        store.stop()
+                        perform { try store.update { $0.autoStart = false } }
+                    } else {
+                        store.start()
+                        perform { try store.update { $0.autoStart = true } }
+                    }
                 }
             }
             if let ip = store.address {
@@ -90,6 +96,13 @@ struct LanSharingPageView: View {
                 }
             } else {
                 PreferenceRow(title: L10n.text("当前 IP", "Current IP"), icon: "number", detail: L10n.text("没有可用的局域网地址。请连接 Wi‑Fi 或以太网。", "No LAN address available. Connect to Wi‑Fi or Ethernet.")) { EmptyView() }
+            }
+            PreferenceRow(title: L10n.text("启动时自动开启", "Start on Launch"), icon: "power",
+                          detail: L10n.text("打开妙右时恢复上次的共享状态。", "Resume sharing when MiaoRight opens.")) {
+                Toggle(L10n.text("启动时自动开启", "Start on Launch"), isOn: Binding(
+                    get: { store.configuration.autoStart },
+                    set: { value in perform { try store.update { $0.autoStart = value } } }
+                )).labelsHidden().toggleStyle(.switch)
             }
             PreferenceRow(title: L10n.text("共享网络", "Network"), icon: "wifi", detail: L10n.text("仅监听所选局域网地址。断开网络时暂停共享，地址变化时自动切换。", "Listen only on this address. Sharing pauses if the network disconnects and follows the same interface when its address changes.")) {
                 Picker(L10n.text("共享网络", "Network"), selection: Binding(get: { store.selectedIP }, set: { value in perform { try store.update { $0.bindIP = value } } })) {
