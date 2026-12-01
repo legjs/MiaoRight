@@ -264,6 +264,8 @@ public final class PermissionGuide: NSObject, NSWindowDelegate {
         }
     }
 
+    private static let autoPromptVersionKey = "permissionGuide.autoPromptVersion"
+
     public func presentIfNeeded() {
         guard !AppGroup.isIsolated else { return }
         guard !AppGroup.standardDefaults.bool(forKey: AppUpdateService.relaunchPendingKey) else { return }
@@ -275,7 +277,16 @@ public final class PermissionGuide: NSObject, NSWindowDelegate {
                 try? await Task.sleep(for: .milliseconds(800))
                 snapshot = snapshot.merging(await SystemPermissionChecks.snapshot())
             }
-            guard SystemPermissionChecks.applicablePermissions.contains(where: { !snapshot.isGranted($0) }) else { return }
+            let unauthorized = SystemPermissionChecks.applicablePermissions.filter { !snapshot.isGranted($0) }
+            guard !unauthorized.isEmpty else {
+                AppGroup.standardDefaults.removeObject(forKey: Self.autoPromptVersionKey)
+                return
+            }
+            // 全部授权后自动清除记录；用户点过「稍后」的版本只在首次启动时提醒一次。
+            let version = Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? "0"
+            let dismissed = AppGroup.standardDefaults.string(forKey: Self.autoPromptVersionKey)
+            guard dismissed != version else { return }
+            AppGroup.standardDefaults.set(version, forKey: Self.autoPromptVersionKey)
             show()
         }
     }
@@ -325,6 +336,16 @@ public final class PermissionGuide: NSObject, NSWindowDelegate {
         panel?.orderOut(nil)
         status.stop()
         resizeCancellable = nil
+        Task {
+            let snapshot = await SystemPermissionChecks.snapshot()
+            let allGranted = SystemPermissionChecks.applicablePermissions.allSatisfy { snapshot.isGranted($0) }
+            if !allGranted {
+                let version = Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? "0"
+                AppGroup.standardDefaults.set(version, forKey: Self.autoPromptVersionKey)
+            } else {
+                AppGroup.standardDefaults.removeObject(forKey: Self.autoPromptVersionKey)
+            }
+        }
     }
 
     /// 辅助功能授权有时要等进程重启才生效，引导里提供直接重开的入口。
