@@ -4,6 +4,18 @@ All notable changes to MiaoRight are documented in this file.
 
 The format follows [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/), and this project uses [Semantic Versioning](https://semver.org/). 简体中文版见 [CHANGELOG.zh-CN.md](CHANGELOG.zh-CN.md)。
 
+## [0.1.13] - 2026-12-01
+
+### Added
+
+- LAN sharing resumes automatically on launch after being started, and the settings tab selection is clearly highlighted in dark mode.
+
+### Fixed
+
+- The automatic permission guide no longer reappears on every launch after the user dismisses it within the same build.
+- The Clipboard page folds the Accessibility authorization into the Paste on Select row.
+- Development builds pin their designated requirement so TCC grants survive rebuilds.
+
 ## [0.1.12] - 2026-12-01
 
 ### Fixed

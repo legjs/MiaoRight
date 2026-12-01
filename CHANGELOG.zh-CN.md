@@ -4,6 +4,18 @@
 
 格式遵循 [Keep a Changelog 1.1.0](https://keepachangelog.com/zh-CN/1.1.0/)，版本号遵循 [语义化版本](https://semver.org/lang/zh-CN/)。English version: [CHANGELOG.md](CHANGELOG.md)。
 
+## [0.1.13] - 2026-12-01
+
+### 新增
+
+- 局域网共享在启动后自动恢复，设置页导航选中态在深色模式下更清晰。
+
+### 修复
+
+- 权限引导在同一构建内点「稍后」后不再每次启动重复弹出。
+- 剪贴板页将辅助功能授权合并到「选中后直接粘贴」行内。
+- 开发版签名固定 designated requirement，重建后 TCC 授权不再丢失。
+
 ## [0.1.12] - 2026-12-01
 
 ### 修复
