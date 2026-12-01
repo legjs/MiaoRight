@@ -9,6 +9,12 @@ The format follows [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/
 ### Fixed
 
 - Finder context-menu icons now render with the active appearance label color; dark mode shows white icons.
+- Every context-menu entry uses the appearance-aware renderer, and the permission guide no longer asks to enable an already-running Finder extension.
+
+
+### Fixed
+
+- Finder context-menu icons now render with the active appearance label color; dark mode shows white icons.
 
 
 ## [0.1.11] - 2026-11-30
