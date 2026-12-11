@@ -142,8 +142,7 @@ enum ScriptLibrary {
             icon: "doc.on.clipboard.fill",
             appliesTo: .allItems,
             category: nil,
-            description: "把之前「剪切」的文件移动到当前文件夹",
-            confirmBeforeRun: true
+            description: "把之前「剪切」的文件移动到当前文件夹"
         ),
         LibraryScript(
             name: "移动到…",

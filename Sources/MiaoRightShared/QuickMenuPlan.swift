@@ -18,12 +18,6 @@ public struct QuickMenuSection: Equatable, Sendable {
 }
 
 public enum QuickMenuPlan {
-    public static var compressionChoices: [(title: String, icon: String, parameter: String)] {
-        [
-            (L10n.text("普通压缩…", "Compress…"), "archivebox", "standard"),
-            (L10n.text("加密压缩…", "Encrypt and Compress…"), "lock", "encrypted")
-        ]
-    }
     public static let applicationBundleIDs: [String: [String]] = [
         "在终端中打开": ["com.apple.Terminal"], "在 iTerm2 中打开": ["com.googlecode.iterm2"],
         "在 Warp 中打开": ["dev.warp.Warp-Stable"], "在 VS Code 中打开": ["com.microsoft.VSCode"],

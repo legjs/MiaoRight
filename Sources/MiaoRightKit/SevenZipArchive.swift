@@ -99,7 +99,12 @@ struct SevenZipArchive: Sendable {
         while true {
             try FileManager.default.createDirectory(at: contents, withIntermediateDirectories: false)
             // 同名归档条目自动换名；禁止危险链接，保留目录层级。
-            let arguments = ["x", "-aou", "-snld0", "-o" + contents.path] + (input.type.map { ["-t" + $0] } ?? []) + quietArguments + ["--", archive.path]
+            // RAR4 (Rar!) 会被 -trar 误判拒绝,只有自动识别或 -trar5 能打开。
+            let formatArguments: [String]
+            if input.type == "rar" { formatArguments = [] }
+            else if let type = input.type { formatArguments = ["-t" + type] }
+            else { formatArguments = [] }
+            let arguments = ["x", "-aou", "-snld0", "-o" + contents.path] + formatArguments + quietArguments + ["--", archive.path]
             // 首次传空密码，避免 EOF 被 7zz 解释为中断；加密时能得到明确的密码错误。
             let result = try run(arguments, in: parent, password: password ?? "")
             if result.status == 0 {

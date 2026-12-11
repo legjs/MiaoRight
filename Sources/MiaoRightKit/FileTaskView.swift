@@ -8,10 +8,10 @@ struct FileTaskView: View {
     @State private var format = SevenZipArchive.Format.zip
     @State private var password = ""
     @State private var confirmation = ""
+    @State private var passwordEnabled: Bool
     @State private var rule = BatchRenameRule(mode: .affixes)
     @State private var plan: BatchRenamePlan?
     @State private var error: String?
-    @State private var completedArchive: URL?
     @State private var archiveName = ""
     @State private var selectedArchiveFolder: URL?
 
@@ -20,6 +20,7 @@ struct FileTaskView: View {
         self.onClose = onClose
         _rule = State(initialValue: initialRule)
         _plan = State(initialValue: request.kind == .rename ? BatchRenamePlan(urls: request.urls, rule: initialRule) : nil)
+        _passwordEnabled = State(initialValue: request.encrypted)
     }
 
     private var compressing: Bool { request.kind == .compress }
@@ -28,7 +29,7 @@ struct FileTaskView: View {
         return !name.isEmpty && name != "." && name != ".." && !name.contains("/") && !name.contains("\0")
     }
     private var passwordIssue: String? {
-        guard request.encrypted else { return nil }
+        guard passwordEnabled else { return nil }
         if password.isEmpty { return L10n.text("请输入密码。", "Enter a password.") }
         if password != confirmation { return L10n.text("请再次输入相同的密码。", "Enter the same password again.") }
         if password.utf8.count > 1024 || password.unicodeScalars.contains(where: { $0.value < 32 || $0.value == 127 }) {
@@ -42,23 +43,7 @@ struct FileTaskView: View {
 
     var body: some View {
         Group {
-            if let completedArchive, let onClose {
-                VStack(alignment: .leading, spacing: 12) {
-                    Label(L10n.text("压缩完成", "Archive Created"), systemImage: "checkmark.circle")
-                        .font(.headline)
-                    Text(completedArchive.lastPathComponent)
-                        .textSelection(.enabled)
-                    HStack {
-                        Button(L10n.text("在访达中显示", "Show in Finder")) {
-                            NSWorkspace.shared.activateFileViewerSelecting([completedArchive])
-                        }
-                        Spacer()
-                        Button(L10n.text("完成", "Done"), action: onClose)
-                            .keyboardShortcut(.defaultAction)
-                    }
-                }
-                .padding(16)
-            } else if onClose != nil {
+            if onClose != nil {
                 form
             } else {
                 ScrollView { form }
@@ -74,6 +59,9 @@ struct FileTaskView: View {
         }
         .onChange(of: rule) { _, _ in refreshPlan() }
         .onChange(of: format) { _, format in if format == .tarGzip { password = ""; confirmation = "" } }
+        .onChange(of: passwordEnabled) { _, enabled in
+            if enabled, format == .tarGzip { format = .zip }
+        }
     }
 
     private var form: some View {
@@ -96,7 +84,7 @@ struct FileTaskView: View {
                     }
                     Button(tasks.isBusy ? L10n.text("正在处理…", "Working…") : (compressing ? L10n.text("开始压缩", "Compress") : L10n.text("确认重命名", "Apply Rename"))) { execute() }
                         .buttonStyle(.borderedProminent)
-                        .disabled(tasks.isBusy || request.urls.isEmpty || (compressing ? !archiveNameIsValid || passwordIssue != nil : plan?.canApply != true))
+                        .disabled(tasks.isBusy || request.urls.isEmpty || (compressing ? !archiveNameIsValid || (passwordEnabled && passwordIssue != nil) : plan?.canApply != true))
                     if tasks.isBusy { ProgressView().progressViewStyle(.linear).frame(width: 100) }
                     if onClose == nil {
                         Text(compressing ? L10n.text("创建新的压缩包，原文件会保留。", "Creates a new archive and keeps the originals.") : L10n.text("先检查名称与冲突，完成后可撤销。", "Check names and conflicts first. You can undo the rename afterward."))
@@ -113,14 +101,16 @@ struct FileTaskView: View {
             }
             PreferenceRow(title: L10n.text("格式", "Format"), icon: "archivebox") {
                 Picker(L10n.text("格式", "Format"), selection: $format) {
-                    ForEach(SevenZipArchive.Format.allCases.filter { !request.encrypted || $0 != .tarGzip }, id: \.rawValue) {
+                    ForEach(SevenZipArchive.Format.allCases.filter { !passwordEnabled || $0 != .tarGzip }, id: \.rawValue) {
                         Text($0.rawValue.uppercased()).tag($0)
                     }
                 }.labelsHidden().fixedSize()
             }
-            if request.encrypted {
+            PreferenceRow(title: L10n.text("密码保护", "Password Protection"), icon: "lock") {
+                Toggle(L10n.text("加密压缩包", "Encrypt Archive"), isOn: $passwordEnabled).labelsHidden().toggleStyle(.switch)
+            }
+            if passwordEnabled {
                 VStack(alignment: .leading, spacing: 10) {
-                    Text(L10n.text("密码保护", "Password Protection")).font(.system(size: 13, weight: .medium))
                     SecureField(L10n.text("输入密码", "Enter password"), text: $password)
                     SecureField(L10n.text("再次输入密码", "Confirm password"), text: $confirmation)
                     if let passwordIssue, !confirmation.isEmpty { Text(passwordIssue).font(.system(size: 12)).foregroundStyle(.red) }
@@ -210,7 +200,7 @@ struct FileTaskView: View {
     private func execute() {
         guard !tasks.isBusy else { return }
         tasks.isBusy = true; error = nil
-        let request = request, format = format, password = password, plan = plan
+        let request = request, format = format, password = passwordEnabled ? password : "", plan = plan
         let name = archiveName.trimmingCharacters(in: .whitespacesAndNewlines)
         let outputFolder = selectedArchiveFolder
         Task {
@@ -233,8 +223,12 @@ struct FileTaskView: View {
             switch result {
             case .success(let result):
                 ActionUsage.record(request.kind == .compress ? "压缩…" : "批量重命名…")
-                if compressing, onClose != nil, let path = result.outputPaths.first {
-                    completedArchive = URL(fileURLWithPath: path)
+                if compressing {
+                    if let onClose {
+                        onClose()
+                    } else {
+                        tasks.request = nil
+                    }
                 } else {
                     ActionResultPresentation.shared.present(result)
                     tasks.request = nil

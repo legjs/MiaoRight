@@ -89,7 +89,8 @@ final class ClipboardStore {
             kind TEXT NOT NULL,
             content TEXT NOT NULL,
             date REAL NOT NULL,
-            favorite INTEGER NOT NULL DEFAULT 0
+            favorite INTEGER NOT NULL DEFAULT 0,
+            isCut INTEGER NOT NULL DEFAULT 0
         );
         CREATE INDEX IF NOT EXISTS idx_items_date ON items(date DESC);
         """
@@ -99,14 +100,24 @@ final class ClipboardStore {
         }
         var schema: OpaquePointer?
         var hasFavorite = false
+        var hasIsCut = false
         if sqlite3_prepare_v2(db, "PRAGMA table_info(items)", -1, &schema, nil) == SQLITE_OK {
             while sqlite3_step(schema) == SQLITE_ROW {
-                if let name = sqlite3_column_text(schema, 1), String(cString: name) == "favorite" { hasFavorite = true }
+                if let name = sqlite3_column_text(schema, 1) {
+                    let column = String(cString: name)
+                    if column == "favorite" { hasFavorite = true }
+                    if column == "isCut" { hasIsCut = true }
+                }
             }
         }
         sqlite3_finalize(schema)
         if !hasFavorite && sqlite3_exec(db, "ALTER TABLE items ADD COLUMN favorite INTEGER NOT NULL DEFAULT 0", nil, nil, nil) != SQLITE_OK {
             NSLog("[ClipboardStore] favorite migration failed: \(errorMessage())")
+            sqlite3_close(db); db = nil; openPath = ""
+            return false
+        }
+        if !hasIsCut && sqlite3_exec(db, "ALTER TABLE items ADD COLUMN isCut INTEGER NOT NULL DEFAULT 0", nil, nil, nil) != SQLITE_OK {
+            NSLog("[ClipboardStore] isCut migration failed: \(errorMessage())")
             sqlite3_close(db); db = nil; openPath = ""
             return false
         }
@@ -122,7 +133,7 @@ final class ClipboardStore {
     func loadAll() -> [ClipboardItem] {
         guard openDB() else { return [] }
         var items: [ClipboardItem] = []
-        let query = "SELECT id, kind, content, date, favorite FROM items ORDER BY date DESC"
+        let query = "SELECT id, kind, content, date, favorite, isCut FROM items ORDER BY date DESC"
         var stmt: OpaquePointer?
         guard sqlite3_prepare_v2(db, query, -1, &stmt, nil) == SQLITE_OK else {
             NSLog("[ClipboardStore] query failed: \(errorMessage())")
@@ -139,7 +150,7 @@ final class ClipboardStore {
             let content = String(cString: contentC)
             let date = Date(timeIntervalSince1970: sqlite3_column_double(stmt, 3))
             guard let kind = ClipboardKind(rawValue: kindRaw) else { continue }
-            items.append(ClipboardItem(id: UUID(uuidString: id) ?? UUID(), kind: kind, content: content, date: date, isFavorite: sqlite3_column_int(stmt, 4) != 0))
+            items.append(ClipboardItem(id: UUID(uuidString: id) ?? UUID(), kind: kind, content: content, date: date, isFavorite: sqlite3_column_int(stmt, 4) != 0, isCut: sqlite3_column_int(stmt, 5) != 0))
         }
         return items
     }
@@ -147,7 +158,7 @@ final class ClipboardStore {
     @discardableResult
     func upsert(_ item: ClipboardItem) -> Bool {
         guard openDB() else { return false }
-        let sql = "INSERT INTO items(id,kind,content,date,favorite) VALUES(?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET kind=excluded.kind, content=excluded.content, date=excluded.date, favorite=excluded.favorite"
+        let sql = "INSERT INTO items(id,kind,content,date,favorite,isCut) VALUES(?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE SET kind=excluded.kind, content=excluded.content, date=excluded.date, favorite=excluded.favorite, isCut=excluded.isCut"
         var stmt: OpaquePointer?
         guard sqlite3_prepare_v2(db, sql, -1, &stmt, nil) == SQLITE_OK else {
             NSLog("[ClipboardStore] upsert prepare failed: \(errorMessage())")
@@ -159,6 +170,7 @@ final class ClipboardStore {
         sqlite3_bind_text(stmt, 3, item.content, -1, SQLITE_TRANSIENT)
         sqlite3_bind_double(stmt, 4, item.date.timeIntervalSince1970)
         sqlite3_bind_int(stmt, 5, item.isFavorite ? 1 : 0)
+        sqlite3_bind_int(stmt, 6, item.isCut ? 1 : 0)
         if sqlite3_step(stmt) != SQLITE_DONE {
             NSLog("[ClipboardStore] upsert failed: \(errorMessage())")
             return false

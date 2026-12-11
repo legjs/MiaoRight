@@ -16,6 +16,18 @@ final class MenuBarController: NSObject, NSMenuDelegate {
     private var updateItem: NSMenuItem?
     private var updateNotesItem: NSMenuItem?
     private var updateRefreshTimer: Timer?
+    private var pasteResult: ScriptExecutionResult?
+    private var menuResult: ScriptExecutionResult? {
+        let visible = ActionResultPresentation.shared.result
+        if let pasteResult, visible == nil || pasteResult.timestamp > (visible?.timestamp ?? .distantPast) { return pasteResult }
+        return visible
+    }
+
+    func rememberPasteResult(_ result: ScriptExecutionResult) {
+        pasteResult = result
+    }
+
+    private var cutExpiryTimer: Timer?
     private var upToDateNoticeUntil: Date?
 
     override private init() {
@@ -44,6 +56,8 @@ final class MenuBarController: NSObject, NSMenuDelegate {
 
         item.menu = menu
         statusItem = item
+        NotificationCenter.default.addObserver(self, selector: #selector(cutExecutionDidComplete(_:)), name: ScriptExecutor.executionCompletedNotification, object: nil)
+        refreshCutStatus()
         rebuildMenu()
         logger.info("Menu bar icon enabled")
     }
@@ -65,6 +79,8 @@ final class MenuBarController: NSObject, NSMenuDelegate {
     private func removeStatusItem() {
         guard let item = statusItem else { return }
         stopUpdateRefresh()
+        cutExpiryTimer?.invalidate()
+        NotificationCenter.default.removeObserver(self, name: ScriptExecutor.executionCompletedNotification, object: nil)
         NSStatusBar.system.removeStatusItem(item)
         statusItem = nil
         logger.info("Menu bar icon disabled")
@@ -90,7 +106,28 @@ final class MenuBarController: NSObject, NSMenuDelegate {
         clipPanel.state = ClipboardFloatingPanel.shared.isVisible ? .on : .off
         menu.addItem(clipPanel)
 
-        if let result = ActionResultPresentation.shared.result {
+        if let count = CutClipboard.load()?.paths.count, count > 0 {
+            let title = L10n.text("\(count) 项待粘贴", "\(count) Items Ready to Paste")
+            let pending = NSMenuItem(title: title, action: nil, keyEquivalent: "")
+            let destinations = NSMenu(title: title)
+            ScriptStore.shared.loadIfNeeded()
+            for folder in QuickFilePreferences.folders(in: ScriptStore.shared) where folder.isAvailable {
+                let item = NSMenuItem(title: folder.title, action: #selector(pasteCutItems(_:)), keyEquivalent: "")
+                item.target = self
+                item.representedObject = folder.url
+                destinations.addItem(item)
+            }
+            let choose = NSMenuItem(title: L10n.text("选择文件夹…", "Choose Folder…"), action: #selector(pasteCutItems(_:)), keyEquivalent: "")
+            choose.target = self
+            destinations.addItem(choose)
+            let cancel = NSMenuItem(title: L10n.text("取消剪切", "Cancel Cut"), action: #selector(cancelPendingCut), keyEquivalent: "")
+            cancel.target = self
+            destinations.addItem(cancel)
+            pending.submenu = destinations
+            menu.addItem(pending)
+        }
+
+        if let result = menuResult {
             if !result.outputPaths.isEmpty {
                 let item = NSMenuItem(title: L10n.text("打开上次结果的位置", "Show Last Result in Finder"), action: #selector(revealLastResult), keyEquivalent: "")
                 item.target = self
@@ -139,6 +176,46 @@ final class MenuBarController: NSObject, NSMenuDelegate {
         let quitItem = NSMenuItem(title: L10n.text("退出 MiaoRight", "Quit MiaoRight"), action: #selector(quitApp), keyEquivalent: "q")
         quitItem.target = self
         menu.addItem(quitItem)
+    }
+
+    @objc private func cutExecutionDidComplete(_ notification: Notification) {
+        refreshCutStatus()
+    }
+
+    func refreshCutStatus() {
+        cutExpiryTimer?.invalidate()
+        guard let button = statusItem?.button else { return }
+        let pending = CutClipboard.load()
+        button.title = pending.map { String($0.paths.count) } ?? ""
+        button.imagePosition = .imageLeading
+        if let pending {
+            let timer = Timer(fireAt: pending.timestamp.addingTimeInterval(CutClipboard.lifetime), interval: 0, target: self, selector: #selector(cutStatusExpired(_:)), userInfo: nil, repeats: false)
+            RunLoop.main.add(timer, forMode: .common)
+            cutExpiryTimer = timer
+        }
+    }
+
+    @objc private func cutStatusExpired(_ timer: Timer) {
+        refreshCutStatus()
+    }
+
+    @objc private func cancelPendingCut() {
+        NativeActionExecutor.cancelCut()
+        refreshCutStatus()
+    }
+
+    @objc private func pasteCutItems(_ sender: NSMenuItem) {
+        guard CutClipboard.load() != nil,
+              let script = ScriptStore.shared.scripts.first(where: { $0.name == ActionID.paste && $0.isEnabled }) else { return }
+        let title = L10n.text("移动剪切的项目", "Move Cut Items")
+        let destination: URL
+        if let favorite = sender.representedObject as? URL {
+            destination = favorite
+        } else {
+            guard let selected = NativeActionExecutor.chooseDirectory(prompt: title, buttonTitle: L10n.text("移动", "Move")) else { return }
+            destination = selected
+        }
+        Task { await ScriptExecutor.shared.execute(script: script, withPaths: [destination.path]) }
     }
 
     func menuWillOpen(_ menu: NSMenu) {
@@ -264,13 +341,13 @@ final class MenuBarController: NSObject, NSMenuDelegate {
     }
 
     @objc private func revealLastResult() {
-        guard !AppGroup.isIsolated, let result = ActionResultPresentation.shared.result else { return }
+        guard !AppGroup.isIsolated, let result = menuResult else { return }
         let urls = result.outputPaths.map { URL(fileURLWithPath: $0) }.filter { FileManager.default.fileExists(atPath: $0.path) }
         if !urls.isEmpty { NSWorkspace.shared.activateFileViewerSelecting(urls) }
     }
 
     @objc private func undoLastOperation() {
-        guard let previous = ActionResultPresentation.shared.result, let id = previous.undoID else { return }
+        guard let previous = menuResult, let id = previous.undoID else { return }
         Task {
             let outcome = await Task.detached { () -> Result<[URL], ScriptError> in
                 do { return .success(try FileOperationJournal.shared.undo(id)) }
@@ -278,6 +355,7 @@ final class MenuBarController: NSObject, NSMenuDelegate {
             }.value
             switch outcome {
             case .success(let urls):
+                if pasteResult?.undoID == id { pasteResult = nil }
                 ActionResultPresentation.shared.present(.success(scriptName: "已撤销", output: urls.map(\.path).joined(separator: "\n"), outputPaths: urls.map(\.path)))
             case .failure(let error):
                 ActionResultPresentation.shared.present(.failure(scriptName: L10n.text("撤销失败", "Undo Failed"), error: error.localizedDescription, outputPaths: previous.outputPaths, undoID: id))

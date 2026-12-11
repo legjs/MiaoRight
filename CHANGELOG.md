@@ -4,6 +4,26 @@ All notable changes to MiaoRight are documented in this file.
 
 The format follows [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/), and this project uses [Semantic Versioning](https://semver.org/). 简体中文版见 [CHANGELOG.zh-CN.md](CHANGELOG.zh-CN.md)。
 
+## [0.1.15] - 2026-12-11
+
+### Added
+
+- Cut and paste is back in Finder as a full workflow: press ⌘X (customizable) to cut selected files with a pending badge, right-click the destination folder or a sidebar item and choose Paste Here, paste from the menu bar into favorites or a chosen folder, and cancel or retry pending moves with undo support.
+- Cut items are recorded in clipboard history, and failed moves keep the remaining items queued.
+- New-file and new-folder dialogs focus the input and preselect the default name; for files only the base name is selected so the extension stays intact.
+- Right-click menu items for open-with and terminal apps now show each app's real icon.
+
+### Changed
+
+- The 压缩… menu item opens the compression window directly, and encryption moved into the window as a Password Protection toggle; enabling it hides TAR.GZ and switches the format back to ZIP.
+- New TXT/Markdown/RTF/Word/Excel/PPT/Folder actions are grouped in a New submenu that also works when right-clicking a folder.
+- Launching MiaoRight again activates the running instance; Finder-triggered actions hand their requests to it instead of starting a duplicate process.
+
+### Fixed
+
+- Copy File Path and Copy File Name write the clipboard natively, fixing empty clipboard results for paths with spaces or non-ASCII characters.
+- RAR extraction auto-detects RAR4 and RAR5 archives; extracting RAR4 files no longer fails silently.
+
 ## [0.1.14] - 2026-12-01
 
 ### Added
@@ -195,6 +215,8 @@ The format follows [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/
 - Fixed the settings action potentially opening duplicate settings windows.
 - Corrected the local macOS 26 workflow for Finder extensions that do not load when launched from a build directory.
 
-[Unreleased]: https://github.com/legjs/MiaoRight/compare/v0.1.3...HEAD
+[Unreleased]: https://github.com/legjs/MiaoRight/compare/v0.1.15...HEAD
+[0.1.15]: https://github.com/legjs/MiaoRight/releases/tag/v0.1.15
+[0.1.14]: https://github.com/legjs/MiaoRight/releases/tag/v0.1.14
 [0.1.3]: https://github.com/legjs/MiaoRight/releases/tag/v0.1.3
 [0.1.2]: https://github.com/legjs/MiaoRight/releases/tag/v0.1.2

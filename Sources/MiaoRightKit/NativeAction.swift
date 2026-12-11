@@ -113,12 +113,13 @@ enum NativeAction: String, CaseIterable {
     ///   2. Image actions that DO have a sips equivalent but which we run natively
     ///      for non-destructive, consistent behavior (write a new file, never edit
     ///      the original). Their sips `content` is kept only for identity matching.
-    /// Everything in the `false` branch still runs via the shell.
+    /// Stock actions all run through the native engine. A user-edited script
+    /// falls back to the shell because `NativeAction(script:)` no longer matches.
     var requiresNativeRuntime: Bool {
         switch self {
-        // 继续走 Shell 的动作(内容本身就是脚本)
+        // 路径类动作直接写系统剪贴板,避免依赖 shell 的 pbcopy。
         case .copyPath, .copyFilename:
-            return false
+            return true
         // 其余全部走原生引擎
         default:
             return true
@@ -302,10 +303,11 @@ enum NativeActionExecutor {
         }
     }
 
-    private static func copyPath(_ urls: [URL]) throws -> String {
+    static func copyPath(_ urls: [URL], pasteboard: NSPasteboard = .general) throws -> String {
         let paths = urls.map(\.path)
-        try copyToPasteboard(paths.joined(separator: "\n"))
-        return paths.joined(separator: "\n")
+        let output = paths.joined(separator: "\n")
+        try copyToPasteboard(output, pasteboard: pasteboard)
+        return output
     }
 
     private static func copyFilename(_ urls: [URL]) throws -> String {
@@ -602,8 +604,7 @@ enum NativeActionExecutor {
         return value
     }
 
-    static func copyToPasteboard(_ string: String) throws {
-        let pasteboard = NSPasteboard.general
+    static func copyToPasteboard(_ string: String, pasteboard: NSPasteboard = .general) throws {
         pasteboard.clearContents()
         guard pasteboard.setString(string, forType: .string) else {
             throw ScriptError.executionFailed("Failed to write to the clipboard.")

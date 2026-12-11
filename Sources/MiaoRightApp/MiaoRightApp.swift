@@ -3,10 +3,6 @@ import MiaoRightShared
 import SwiftUI
 
 
-private enum CrossProcessNotifications {
-    static let openMainWindow = NSNotification.Name("com.miaoright.openMainWindow")
-}
-
 @MainActor
 class MiaoRightAppDelegate: NSObject, NSApplicationDelegate {
     private var launchWindowDeadline = Date()
@@ -42,6 +38,10 @@ class MiaoRightAppDelegate: NSObject, NSApplicationDelegate {
 
     func applicationDidFinishLaunching(_: Notification) {
         AppearanceManager.apply()
+        if ProcessInfo.processInfo.arguments.contains("--miaoright-execution-requested") {
+            // 由 Finder 动作触发的启动不应被当作“重新打开应用”而弹出设置。
+            launchGraceDeadline = Date().addingTimeInterval(6)
+        }
         if let url = Bundle.main.url(forResource: "AppIcon", withExtension: "icns"), let icon = NSImage(contentsOf: url) {
             NSApp.applicationIconImage = icon
         }
@@ -187,6 +187,12 @@ struct MiaoRightApp: App {
     @State private var monitoredFolderService = MonitoredFolderService.shared
 
     init() {
+        // 同一时间只允许一个主进程:重复启动时把请求交给已运行的实例并退出。
+        // 必须放在这里,晚于它就会先注册全局快捷键并开始采集剪贴板。
+        if SingleInstanceGuard.shared.acquire() == .duplicate {
+            SingleInstanceGuard.handOffToRunningInstance()
+            exit(0)
+        }
         // 启动时把 App 内语言选择同步到系统本地化(菜单栏等,重启后保持一致)
         if let stored = AppGroup.userDefaults?.string(forKey: L10n.storageKey),
            let mode = AppLanguage(rawValue: stored), mode != .system {
@@ -306,8 +312,8 @@ struct MainWindowCaptureView: NSViewRepresentable {
         window.styleMask.insert(.fullSizeContentView)
         window.titlebarAppearsTransparent = true
         window.titleVisibility = .hidden
-        window.backgroundColor = .clear
-        window.isOpaque = false
+        window.backgroundColor = .windowBackgroundColor
+        window.isOpaque = true
         window.appearance = nil
         guard !AppGroup.standardDefaults.bool(forKey: "compactPreferencesWindowV1") else { return }
         AppGroup.standardDefaults.set(true, forKey: "compactPreferencesWindowV1")

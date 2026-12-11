@@ -66,10 +66,11 @@ LSREGISTER='/System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchS
 pluginkit -r "$APP/Contents/PlugIns/MiaoRightFinder.appex" >/dev/null 2>&1 || true
 pluginkit -a "$APP/Contents/PlugIns/MiaoRightFinder.appex"
 pluginkit -e use -i com.miaoright.app.FinderSync
-open "$APP"
+DEV_PROCESS_PATTERN=$(printf '%s' "$APP/Contents/MacOS/MiaoRight" | sed 's/[][\.^$*+?(){}|]/\\&/g')
+open -n "$APP"
 
 for _ in {1..20}; do
-  if is_running; then
+  if pgrep -xf "$DEV_PROCESS_PATTERN" >/dev/null 2>&1; then
     echo "✅ MiaoRight 已重建并启动"
     exit 0
   fi

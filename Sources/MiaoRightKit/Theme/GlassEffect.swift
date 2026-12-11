@@ -71,8 +71,8 @@ final class FrostedBackdropAnchor: NSView {
 
     func installBackdrop() {
         guard let window, let content = window.contentView, let container = content.superview else { return }
-        window.backgroundColor = .clear
-        window.isOpaque = false
+        window.backgroundColor = .windowBackgroundColor
+        window.isOpaque = true
         content.layer?.backgroundColor = NSColor.clear.cgColor
         if let backdrop = container.subviews.first(where: { $0 is WindowFrostedBackdrop }) as? WindowFrostedBackdrop {
             backdrop.frame = content.frame
@@ -104,7 +104,7 @@ final class WindowFrostedBackdrop: FrostedVisualEffectView {
 
     func refreshMaterial() {
         material = .underWindowBackground
-        blendingMode = .behindWindow
+        blendingMode = .withinWindow
         state = .active
         alphaValue = 1
         let solid = NSWorkspace.shared.accessibilityDisplayShouldReduceTransparency || NSWorkspace.shared.accessibilityDisplayShouldIncreaseContrast

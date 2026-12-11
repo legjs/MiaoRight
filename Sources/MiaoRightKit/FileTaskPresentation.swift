@@ -17,6 +17,7 @@ final class FileTaskPresentation {
     var isBusy = false
     var extractionProgress: Double?
     private var archiveWindow: NSWindow?
+    private var previousFrontmost: NSRunningApplication?
     private var extractionWindow: NSWindow?
 
     func present(_ kind: Kind, urls: [URL], encrypted: Bool = false) {
@@ -33,41 +34,59 @@ final class FileTaskPresentation {
         if !AppGroup.isIsolated { WindowActionStorage.shared.showMainWindow() }
     }
 
-    func showExtractionProgress() {
-        extractionWindow = showArchiveWindow(L10n.text("正在解压", "Extracting"), content: ExtractionProgressView(tasks: self))
+    func showExtractionProgress(moving: Bool = false) {
+        let title = moving ? L10n.text("正在移动文件", "Moving Files") : L10n.text("正在解压", "Extracting")
+        extractionWindow = showArchiveWindow(title, content: ExtractionProgressView(tasks: self, title: title), activate: !moving)
     }
 
     func closeExtractionProgress() {
         extractionWindow?.close()
         extractionWindow = nil
+        restorePreviousFrontmost()
     }
 
     func closeArchiveWindow() {
         archiveWindow?.close()
         archiveWindow = nil
+        restorePreviousFrontmost()
     }
 
-    private func showArchiveWindow(_ title: String, content: some View) -> NSWindow {
+    private func restorePreviousFrontmost() {
+        defer { previousFrontmost = nil }
+        guard NSWorkspace.shared.frontmostApplication?.processIdentifier == ProcessInfo.processInfo.processIdentifier,
+              let previousFrontmost,
+              previousFrontmost.processIdentifier != ProcessInfo.processInfo.processIdentifier,
+              !previousFrontmost.isTerminated else { return }
+        _ = previousFrontmost.activate(options: [.activateAllWindows])
+    }
+
+    private func showArchiveWindow(_ title: String, content: some View, activate: Bool = true) -> NSWindow {
         let window = NSWindow(contentViewController: NSHostingController(rootView: content))
         window.styleMask = [.titled]
         window.isReleasedWhenClosed = false
         window.title = title
         window.center()
-        NSApp.activate(ignoringOtherApps: true)
-        window.makeKeyAndOrderFront(nil)
+        if activate {
+            previousFrontmost = NSWorkspace.shared.frontmostApplication
+            NSApp.activate(ignoringOtherApps: true)
+            window.makeKeyAndOrderFront(nil)
+        } else {
+            window.orderFrontRegardless()
+        }
         return window
     }
 }
 
 private struct ExtractionProgressView: View {
     let tasks: FileTaskPresentation
+    let title: String
 
     var body: some View {
         Group {
             if let progress = tasks.extractionProgress {
-                ProgressView(value: progress) { Text(L10n.text("正在解压…", "Extracting…")) }
+                ProgressView(value: progress) { Text(title) }
             } else {
-                ProgressView { Text(L10n.text("正在解压…", "Extracting…")) }
+                ProgressView { Text(title) }
                     .progressViewStyle(.linear)
             }
         }

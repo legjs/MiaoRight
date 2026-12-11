@@ -283,6 +283,54 @@ public final class ClipboardFloatingPanel: NSObject, NSWindowDelegate {
         }
     }
 
+    /// 把剪切记录移动到 Finder 当前打开的文件夹；只支持 Finder，其他场景给出失败反馈。
+    private func moveCutItemToFinder(_ item: ClipboardItem) -> String {
+        guard !AppGroup.isIsolated else { return L10n.text("离屏测试不执行移动。", "Offscreen tests do not move files.") }
+        let paths = item.content.split(separator: "\n").map(String.init)
+        guard !paths.isEmpty else { return L10n.text("记录内容为空。", "The record is empty.") }
+        guard let script = ScriptStore.shared.scripts.first(where: { $0.name == ActionID.paste && $0.isEnabled }) else {
+            return L10n.text("「粘贴」动作未启用，请在设置中开启。", "The Paste action is disabled. Enable it in Settings.")
+        }
+        guard let finder = runningFinder() else {
+            return L10n.text("未找到 Finder 窗口。", "No Finder window is available.")
+        }
+        guard let destination = Self.finderTargetFolder(of: finder) else {
+            return L10n.text("无法读取 Finder 当前文件夹。", "Could not read Finder's current folder.")
+        }
+        Task {
+            await ScriptExecutor.shared.execute(script: script, withPaths: [destination.path])
+        }
+        return ""
+    }
+
+    private func runningFinder() -> NSRunningApplication? {
+        NSRunningApplication.runningApplications(withBundleIdentifier: "com.apple.finder").first { $0.isActive }
+    }
+
+    /// 读取 Finder 当前窗口路径需要辅助功能授权（kAXSelectedChildren 同源权限）。
+    static func finderTargetFolder(of finder: NSRunningApplication) -> URL? {
+        let element = AXUIElementCreateApplication(finder.processIdentifier)
+        var focused: CFTypeRef?
+        guard AXUIElementCopyAttributeValue(element, kAXFocusedWindowAttribute as CFString, &focused) == .success,
+              let window = focused else { return nil }
+        // Finder 列表/图标视图的 AX 层级不同，从窗口标题回退解析路径。
+        var title: CFTypeRef?
+        guard AXUIElementCopyAttributeValue(window as! AXUIElement, kAXTitleAttribute as CFString, &title) == .success,
+              let titleText = title as? String else { return nil }
+        let candidates = titleText.split(separator: "—").map { $0.trimmingCharacters(in: .whitespaces) }
+        guard let folderName = candidates.last, !folderName.isEmpty else { return nil }
+        let home = FileManager.default.homeDirectoryForCurrentUser
+        let guess = home.appendingPathComponent(folderName)
+        if FileManager.default.fileExists(atPath: guess.path) { return guess }
+        let documents = home.appendingPathComponent("Documents").appendingPathComponent(folderName)
+        if FileManager.default.fileExists(atPath: documents.path) { return documents }
+        let desktop = home.appendingPathComponent("Desktop").appendingPathComponent(folderName)
+        if FileManager.default.fileExists(atPath: desktop.path) { return desktop }
+        let downloads = home.appendingPathComponent("Downloads").appendingPathComponent(folderName)
+        if FileManager.default.fileExists(atPath: downloads.path) { return downloads }
+        return nil
+    }
+
     private func saveDestination(for export: ClipboardExport) async -> URL? {
         let picker: NSSavePanel
         switch export {
@@ -422,6 +470,7 @@ public final class ClipboardFloatingPanel: NSObject, NSWindowDelegate {
                 onClose: { [weak self] in self?.slideOut() },
                 onUse: { [weak self] in self?.closeAfterUse() },
                 onSave: { [weak self] item in Task { await self?.saveRecord(item) } },
+                onMoveCutToFinder: { [weak self] item in self?.moveCutItemToFinder(item) ?? "" },
                 onSearchFocusChanged: { [weak panel] focused in
                     panel?.setSearchFocused(focused)
                 }
@@ -442,6 +491,7 @@ struct ClipboardPanelContent: View {
     let onClose: () -> Void
     let onUse: () -> Void
     let onSave: (ClipboardItem) -> Void
+    let onMoveCutToFinder: (ClipboardItem) -> String
     @AppStorage(ClipboardPanelPreferences.keepOpenKey) private var keepOpen = false
     let onSearchFocusChanged: (Bool) -> Void
     @AppStorage(ClipboardHistoryService.autoPasteKey) private var autoPasteEnabled = true
@@ -470,10 +520,12 @@ struct ClipboardPanelContent: View {
 
     init(service: ClipboardHistoryService, onClose: @escaping () -> Void, onUse: @escaping () -> Void,
          onSave: @escaping (ClipboardItem) -> Void = { _ in },
+         onMoveCutToFinder: @escaping (ClipboardItem) -> String = { _ in "" },
          onSearchFocusChanged: @escaping (Bool) -> Void, favoritesOnly: Bool = false) {
         _service = State(initialValue: service)
         self.onClose = onClose; self.onUse = onUse; self.onSearchFocusChanged = onSearchFocusChanged
         self.onSave = onSave
+        self.onMoveCutToFinder = onMoveCutToFinder
         _favoritesOnly = State(initialValue: favoritesOnly)
     }
 
@@ -770,6 +822,10 @@ struct ClipboardPanelContent: View {
                                 onReuse: {
                                     if service.reuse(list[index]) { onUse() }
                                 },
+                                onMoveCutToFinder: {
+                                    let feedback = onMoveCutToFinder(list[index])
+                                    if feedback.isEmpty { onUse() } else { mergeError = feedback }
+                                },
                                 onDelete: {
                                     withAnimation(.easeOut(duration: 0.2)) {
                                         service.remove(list[index])
@@ -945,15 +1001,15 @@ struct ClipboardPanelContent: View {
 
     /// 自定义时段输入:天数(取消返回 nil)
     private func askCustomDays() -> Int? {
-        let alert = NSAlert()
+        let alert = PromptAlert()
         alert.messageText = L10n.text("查询最近多少天内的记录?", "How many days back?")
-        let field = NSTextField(frame: NSRect(x: 0, y: 0, width: 160, height: 24))
+        let field = PromptTextField(frame: NSRect(x: 0, y: 0, width: 160, height: 24))
         field.stringValue = String(TimeFilter.customDays)
+        alert.focusedView = field
         alert.accessoryView = field
         alert.addButton(withTitle: L10n.text("好", "OK"))
         alert.addButton(withTitle: L10n.text("取消", "Cancel"))
-        NSApp.activate(ignoringOtherApps: true)
-        guard alert.runModal() == .alertFirstButtonReturn,
+        guard ForegroundPrompt.run(alert) == .alertFirstButtonReturn,
               let days = Int(field.stringValue.trimmingCharacters(in: .whitespaces)), days > 0
         else { return nil }
         return min(days, 3650)
@@ -992,6 +1048,7 @@ private struct ClipCard: View {
     let timeText: String
     let reuseBehavior: ClipboardReuseBehavior
     let onReuse: () -> Void
+    let onMoveCutToFinder: () -> Void
     let onDelete: () -> Void
     let onToggleFavorite: () -> Void
     let onSave: () -> Void
@@ -1042,6 +1099,9 @@ private struct ClipCard: View {
                 }
             Menu {
                 Button(reuseBehavior.menuTitle, action: onReuse)
+                if item.isCut, item.kind == .files {
+                    Button(L10n.text("移动到 Finder 当前文件夹", "Move to Finder's Current Folder"), action: onMoveCutToFinder)
+                }
                 Button(L10n.text("保存…", "Save…"), action: onSave)
                 Button(item.isFavorite ? L10n.text("取消收藏", "Remove Favorite") : L10n.text("收藏", "Favorite"), action: onToggleFavorite)
                 Button(L10n.text("删除记录", "Delete Record"), role: .destructive, action: onDelete)

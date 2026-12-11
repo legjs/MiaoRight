@@ -13,13 +13,29 @@ public final class HotkeyCenter {
     enum Shortcut: UInt32, CaseIterable {
         case history = 1
         case previousItem
+        case cutFiles
 
         var storageKey: String {
-            self == .history ? "clipboardHotkey" : "clipboardPreviousItemHotkey"
+            switch self {
+            case .history: return "clipboardHotkey"
+            case .previousItem: return "clipboardPreviousItemHotkey"
+            case .cutFiles: return "cutFilesHotkey"
+            }
         }
 
         var defaultModifiers: Int {
-            self == .history ? Int(cmdKey | shiftKey) : Int(cmdKey | controlKey | shiftKey)
+            switch self {
+            case .history: return Int(cmdKey | shiftKey)
+            case .previousItem: return Int(cmdKey | controlKey | shiftKey)
+            case .cutFiles: return Int(cmdKey)
+            }
+        }
+
+        var defaultKeyCode: Int {
+            switch self {
+            case .history, .previousItem: return Int(kVK_ANSI_V)
+            case .cutFiles: return Int(kVK_ANSI_X)
+            }
         }
     }
 
@@ -48,26 +64,37 @@ public final class HotkeyCenter {
         if let stored, stored.count == 2 {
             return (stored[0], stored[1])
         }
-        let defaults = (shortcut.defaultModifiers, Int(kVK_ANSI_V))
-        if shortcut == .previousItem && combination(for: .history) == defaults {
-            return (Int(cmdKey | controlKey | optionKey), Int(kVK_ANSI_V))
+        let defaults = (shortcut.defaultModifiers, shortcut.defaultKeyCode)
+        if shortcut != .history && combination(for: .history) == defaults {
+            return (Int(cmdKey | controlKey), shortcut.defaultKeyCode)
         }
         return defaults
     }
 
     /// App 启动时注册;设置页改键后调用 reconfigure
     public func registerDefault() {
-        for shortcut in Shortcut.allCases {
+        for shortcut in Shortcut.allCases where shortcut != .cutFiles {
             guard hotKeys[shortcut] == nil else { continue }
             let combo = combination(for: shortcut)
             _ = register(shortcut, modifiers: combo.modifiers, keyCode: combo.keyCode)
         }
+        // ⌘X 不能注册成 Carbon 全局热键:系统会先吞掉按键,
+        // 文本框和编辑器就收不到原生剪切。改为只监听 Finder 前台时的按键。
+        CutShortcutController.shared.installMonitor()
     }
 
     func update(_ shortcut: Shortcut, modifiers: Int, keyCode: Int) -> Bool {
         guard !Shortcut.allCases.contains(where: { $0 != shortcut && combination(for: $0) == (modifiers, keyCode) })
         else { return false }
-        if combination(for: shortcut) == (modifiers, keyCode), hotKeys[shortcut] != nil { return true }
+        if combination(for: shortcut) == (modifiers, keyCode) {
+            if shortcut == .cutFiles { return true }
+            if hotKeys[shortcut] != nil { return true }
+        }
+        if shortcut == .cutFiles {
+            AppGroup.standardDefaults.set([modifiers, keyCode], forKey: shortcut.storageKey)
+            CutShortcutController.shared.installMonitor()
+            return true
+        }
         guard register(shortcut, modifiers: modifiers, keyCode: keyCode) else { return false }
         AppGroup.standardDefaults.set([modifiers, keyCode], forKey: shortcut.storageKey)
         return true
@@ -128,6 +155,8 @@ public final class HotkeyCenter {
             ClipboardFloatingPanel.shared.toggle()
         case .previousItem:
             Task { await ClipboardHistoryService.shared.pastePreviousItem() }
+        case .cutFiles:
+            Task { await CutShortcutController.shared.activate() }
         }
     }
 

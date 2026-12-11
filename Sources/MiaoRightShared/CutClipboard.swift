@@ -8,6 +8,8 @@ public struct CutClipboardState: Codable {
 }
 
 public enum CutClipboard {
+    public static let changedNotification = Notification.Name("com.miaoright.cutClipboardChanged")
+    public static let lifetime: TimeInterval = 600
     private static let fileName = "cut_clipboard.json"
 
     public static var storageURL: URL {
@@ -21,17 +23,16 @@ public enum CutClipboard {
             return nil
         }
         // 剪切状态只保留 10 分钟,避免残留导致意外的移动。
-        guard Date().timeIntervalSince(state.timestamp) < 600 else {
-            clear()
+        guard Date().timeIntervalSince(state.timestamp) < lifetime else {
             return nil
         }
         return state
     }
 
-    public static func save(paths: [String]) {
+    public static func save(paths: [String]) throws {
         let state = CutClipboardState(paths: paths, timestamp: Date())
-        guard let data = try? JSONEncoder().encode(state) else { return }
-        try? data.write(to: storageURL, options: .atomic)
+        let data = try JSONEncoder().encode(state)
+        try data.write(to: storageURL, options: .atomic)
     }
 
     public static func clear() {

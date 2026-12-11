@@ -410,13 +410,13 @@ enum AtomRegistry {
             let prompt = params["prompt"]?.isEmpty == false ? params["prompt"]! : "请输入"
             let def = params["defaultValue"] ?? ""
             let answer = await MainActor.run { () -> String? in
-                let alert = NSAlert()
+                let alert = PromptAlert()
                 alert.messageText = prompt
-                let field = NSTextField(frame: NSRect(x: 0, y: 0, width: 260, height: 24))
+                let field = PromptTextField(frame: NSRect(x: 0, y: 0, width: 260, height: 24))
                 field.stringValue = def
+                alert.focusedView = field
                 alert.accessoryView = field
-                NSApp.activate(ignoringOtherApps: true)
-                return alert.runModal() == .alertFirstButtonReturn ? field.stringValue : nil
+                return ForegroundPrompt.run(alert) == .alertFirstButtonReturn ? field.stringValue : nil
             }
             guard let answer else { throw PipelineError.cancelled }
             return (.text(answer), "已输入文字")

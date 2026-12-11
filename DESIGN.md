@@ -99,7 +99,7 @@ YAML 为跨工具表达使用 px；原生实现中所有尺寸单位为 point，
 
 ## Elevation & Depth
 
-主窗口使用 NSHostingView 下方的原生 `WindowFrostedBackdrop` 兄弟视图，剪贴板在滑动裁剪容器内使用 `FrostedWindowBackground`。两者采用 `underWindowBackground` 材质、behindWindow 混合与 active 状态；模糊层 alpha 固定为 1，不能将其视为“背景透明度百分比”。厚实程度由独立原生底色控制，浅色白色 0.60、深色黑色 0.50，保留模糊层本身。主窗继承当前窗口外观，面板显式选择 vibrantLight / vibrantDark。减少透明度或增加对比度时使用实色回退。留白与分隔线组织内容，不加玻璃光晕。胶囊选中表面使用黑色 0.10、半径 2 点、向下 1 点的轻阴影。Finder 菜单、系统选择器与 popover 继承 macOS 层级。剪贴板稳定展示时使用系统窗口阴影，滑动期间临时关闭阴影。
+主窗口使用 NSHostingView 下方的原生 `WindowFrostedBackdrop` 兄弟视图，剪贴板在滑动裁剪容器内使用 `FrostedWindowBackground`。两者采用 `underWindowBackground` 材质与 active 状态。主窗口使用实色系统窗口底色和 withinWindow 混合，避免透出访达列表纹理；剪贴板面板沿用 behindWindow 混合。模糊层 alpha 固定为 1，不能将其视为“背景透明度百分比”。厚实程度由独立原生底色控制，浅色白色 0.60、深色黑色 0.50，保留模糊层本身。主窗继承当前窗口外观，面板显式选择 vibrantLight / vibrantDark。减少透明度或增加对比度时使用实色回退。留白与分隔线组织内容，不加玻璃光晕。胶囊选中表面使用黑色 0.10、半径 2 点、向下 1 点的轻阴影。Finder 菜单、系统选择器与 popover 继承 macOS 层级。剪贴板稳定展示时使用系统窗口阴影，滑动期间临时关闭阴影。
 
 ## Shapes
 

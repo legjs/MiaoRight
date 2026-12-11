@@ -45,8 +45,8 @@ final class FileOperationJournal: @unchecked Sendable {
     }
 
     func receipt(_ id: UUID) -> Receipt? { lock.withLock { history.first { $0.id == id } } }
-    func recordOutputs(_ urls: [URL]) {
-        guard let executionID = FileTaskContext.executionID else { return }
+    func recordOutputs(_ urls: [URL], executionID: UUID? = FileTaskContext.executionID) {
+        guard let executionID else { return }
         lock.withLock {
             outputs[executionID, default: []].append(contentsOf: urls.map(\.path))
             if outputs.count > 40 { for key in Array(outputs.keys).prefix(outputs.count - 40) where key != executionID { outputs.removeValue(forKey: key) } }
@@ -73,18 +73,17 @@ final class FileOperationJournal: @unchecked Sendable {
     }
 
     /// 原有剪切粘贴保留部分完成语义：逐项成功后记录，错误时仍可撤销已完成项目。
-    func recordCompleted(_ moves: [FileMove], title: String) {
+    func recordCompleted(_ moves: [FileMove], title: String, executionID: UUID? = FileTaskContext.executionID) {
         lock.withLock {
             let changes = moves.compactMap { move -> Change? in
                 guard let fingerprint = try? Self.fingerprint(move.destination) else { return nil }
                 return Change(move: move, fingerprint: fingerprint)
             }
-            recordOutputs(moves.map(\.destination))
+            recordOutputs(moves.map(\.destination), executionID: executionID)
             guard !changes.isEmpty, changes.count == moves.count else {
-                if let id = FileTaskContext.executionID { history.removeAll { $0.executionID == id && $0.title == title } }
+                if let id = executionID { history.removeAll { $0.executionID == id && $0.title == title } }
                 return
             }
-            let executionID = FileTaskContext.executionID
             if let executionID, let last = history.last, last.executionID == executionID, last.title == title,
                !changes.contains(where: { change in last.changes.contains { Self.pathKey($0.move.destination) == Self.pathKey(change.move.source) } }) {
                 history[history.count - 1].changes.append(contentsOf: changes)

@@ -4,7 +4,7 @@ English · [简体中文](README.zh-CN.md) · [Website](https://legjs.github.io/
 
 MiaoRight is a lightweight Finder and clipboard utility for Apple silicon and Intel Macs running macOS 14 or later. Use Finder’s context menu to open, move, and organize files, and use the clipboard panel to find, paste, or save items you copied earlier.
 
-What sets MiaoRight apart from other Finder context menu tools: the menu order stays fixed instead of re-sorting by usage, it restores **cut and paste in Finder** that macOS still lacks, it previews archives from the right-click menu without extracting, and it adds **LAN file sharing over the right-click menu** with per-group permissions. The clipboard panel can also search text inside screenshots it has recorded.
+To move files with the mouse, choose **Cut** in Finder, open the destination folder, and choose **Paste Here**. This feature is free. MiaoRight also keeps core context-menu items in a stable order and can search text in saved clipboard images.
 
 The app uses SwiftUI and AppKit with native Finder Sync and Quick Look extensions. It supports English and Simplified Chinese and can follow the system language. Appearance can follow the system or use Light or Dark mode.
 
@@ -44,7 +44,7 @@ History stays on your Mac. In Clipboard settings you can pause recording, choose
 
 - **Copy File Path** copies the full path of a selected file or folder.
 - **Open with App** uses apps you choose in the Context Menu tab. You can also drag apps into the list. **Open in Terminal** uses an installed terminal and opens the enclosing folder when you select a file.
-- **Cut** marks files for a move. Use **Paste Here** in the destination folder. If the move cannot finish, any pending items stay available to retry.
+- **Cut** queues selected files to move. Right-click the destination folder background or an available Finder sidebar folder and choose **Paste Here**. The menu bar shows the pending count and can paste into a favorite or a folder you choose. For name conflicts, choose Keep Both, Skip, or Replace (the previous item goes to the Trash). If a move fails, retry or keep the remaining items queued. After a successful paste, Finder selects the moved items. Slow moves show progress by item.
 - **Favorite Folders** lets you open, copy to, or move to your usual folders. **Copy To / Move To** lists enabled favorite destinations alongside **Other Location…**, which remains available even without saved destinations. Moving to Other Location opens the folder picker directly; its Move button confirms the operation. Moving directly to a saved destination still asks for confirmation. **File Templates** stores a snapshot that you can use to create a new file in the destination folder.
 - Open **Context Menu → Add Action** for optional tools such as **Batch Rename…**, image conversion, PDF operations, and checksums. Batch Rename previews the new names and checks for conflicts before applying them.
 

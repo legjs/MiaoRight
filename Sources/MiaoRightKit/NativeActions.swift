@@ -54,15 +54,17 @@ extension NativeActionExecutor {
     @MainActor
     private static func askFileName(prompt: String, defaultName: String) throws -> String {
         guard !AppGroup.isIsolated else { throw ScriptError.executionFailed(L10n.text("离屏测试不会打开命名对话框。", "Offscreen tests do not open naming dialogs.")) }
-        let alert = NSAlert()
+        let alert = PromptAlert()
         alert.messageText = prompt
-        let field = NSTextField(frame: NSRect(x: 0, y: 0, width: 280, height: 24))
+        let field = PromptTextField(frame: NSRect(x: 0, y: 0, width: 280, height: 24))
         field.stringValue = defaultName
+        // 只选中扩展名之前,用户改名时后缀保持不变。
+        field.selectsBaseNameOnly = true
+        alert.focusedView = field
         alert.accessoryView = field
         alert.addButton(withTitle: L10n.text("创建", "Create"))
         alert.addButton(withTitle: L10n.text("取消", "Cancel"))
-        NSApp.activate(ignoringOtherApps: true)
-        guard alert.runModal() == .alertFirstButtonReturn else {
+        guard ForegroundPrompt.run(alert) == .alertFirstButtonReturn else {
             throw ScriptError.executionFailed("已取消")
         }
         let trimmed = field.stringValue.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -327,10 +329,41 @@ extension NativeActionExecutor {
 
     // MARK: - 剪切 / 粘贴 / 移动 / 复制
 
+    private static let cutOperationLock = NSLock()
+
+    static func cancelCut() {
+        guard cutOperationLock.try() else { return }
+        defer { cutOperationLock.unlock() }
+        CutClipboard.clear()
+        notifyCutClipboardChanged()
+    }
+
+    private static func notifyCutClipboardChanged() {
+        guard !AppGroup.isIsolated else { return }
+        DistributedNotificationCenter.default().postNotificationName(CutClipboard.changedNotification, object: nil, userInfo: nil, deliverImmediately: true)
+    }
+
     static func cutItems(_ urls: [URL]) throws -> String {
-        CutClipboard.save(paths: urls.map(\.path))
+        guard cutOperationLock.try() else { throw cutBusyError() }
+        defer { cutOperationLock.unlock() }
+        try CutClipboard.save(paths: urls.map(\.path))
+        publishCutToClipboardHistory(urls)
+        notifyCutClipboardChanged()
         ensurePasteEnabled()
         return L10n.text("已剪切 \(urls.count) 项，在目标文件夹执行“粘贴”完成移动。", "Cut \(urls.count) items. Paste in the destination folder to move them.")
+    }
+
+    /// 剪切写入妙右历史并同步系统剪贴板；离屏测试隔离时不触达剪贴板。
+    private static func publishCutToClipboardHistory(_ urls: [URL]) {
+        guard !AppGroup.isIsolated else { return }
+        let paths = urls.map(\.path)
+        Task { @MainActor in
+            ClipboardHistoryService.shared.recordFiles(paths, isCut: true)
+            let board = NSPasteboard.general
+            board.clearContents()
+            board.writeObjects(urls as [NSURL])
+            ClipboardHistoryService.shared.markExternalPasteboardWrite()
+        }
     }
 
     /// 剪切/粘贴是配对功能:执行剪切时确保「粘贴」处于启用状态。
@@ -348,39 +381,114 @@ extension NativeActionExecutor {
         }
     }
 
-    static func pasteItems(_ urls: [URL]) throws -> String {
+    private enum CutConflictChoice: Sendable { case keepBoth, replace, skip, stop }
+
+    private static func cutBusyError() -> ScriptError {
+        .executionFailed(L10n.text("正在移动文件，请稍后再试。", "A file move is in progress. Try again shortly."))
+    }
+
+    private static func cutConflict(at target: URL) -> (CutConflictChoice, Bool) {
+        guard !AppGroup.isIsolated else { return (.keepBoth, false) }
+        let prompt: @MainActor () -> (CutConflictChoice, Bool) = {
+            NSApp.activate(ignoringOtherApps: true)
+            let alert = NSAlert()
+            alert.messageText = L10n.text("目标文件夹已有“\(target.lastPathComponent)”", "The destination already contains “\(target.lastPathComponent)”")
+            alert.informativeText = L10n.text("替换会把原有项目移到废纸篓。跳过的项目仍可粘贴到其他位置。", "Replace moves the existing item to the Trash. Skipped items remain available to paste elsewhere.")
+            alert.addButton(withTitle: L10n.text("保留两者", "Keep Both"))
+            alert.addButton(withTitle: L10n.text("跳过", "Skip"))
+            alert.addButton(withTitle: L10n.text("停止", "Stop")).keyEquivalent = "\u{1b}"
+            alert.addButton(withTitle: L10n.text("替换", "Replace"))
+            alert.showsSuppressionButton = true
+            alert.suppressionButton?.title = L10n.text("应用于剩余冲突", "Apply to Remaining Conflicts")
+            let choice: CutConflictChoice = switch alert.runModal() {
+            case .alertFirstButtonReturn: .keepBoth
+            case .alertSecondButtonReturn: .skip
+            case NSApplication.ModalResponse(rawValue: 1003): .replace
+            default: .stop
+            }
+            return (choice, alert.suppressionButton?.state == .on)
+        }
+        if Thread.isMainThread { return MainActor.assumeIsolated { prompt() } }
+        return DispatchQueue.main.sync { prompt() }
+    }
+
+    static func pasteItems(_ urls: [URL], executionID: UUID? = nil, progress: (@Sendable (Double) -> Void)? = nil) throws -> String {
+        guard cutOperationLock.try() else { throw cutBusyError() }
+        defer { cutOperationLock.unlock() }
         guard let state = CutClipboard.load(), !state.paths.isEmpty else {
             throw ScriptError.executionFailed(L10n.text("没有待移动的文件，请先执行“剪切”。", "Nothing to move. Cut files first."))
         }
         guard let first = urls.first else {
             throw ScriptError.executionFailed(L10n.text("没有可用的目标文件夹。", "No destination folder is available."))
         }
+        defer { notifyCutClipboardChanged() }
         let destination = parentFolder(for: first).resolvingSymlinksInPath().standardizedFileURL
+        let manager = FileManager.default
         var remaining = state.paths
         var moved = 0
-        for path in state.paths {
+        var publishedPaths = Set<String>()
+        var sameFolder = 0
+        var batchChoice: CutConflictChoice?
+        for (index, path) in state.paths.enumerated() {
             let source = URL(fileURLWithPath: path)
-            guard source.deletingLastPathComponent().resolvingSymlinksInPath().standardizedFileURL != destination else { continue }
-            let target = uniqueDestinationURL(in: destination, preferredName: source.deletingPathExtension().lastPathComponent, pathExtension: source.pathExtension)
             do {
-                try FileManager.default.moveItem(at: source, to: target)
-                FileOperationJournal.shared.recordCompleted([FileMove(source: source, destination: target)], title: L10n.text("移动", "Move"))
+                let resolved = source.resolvingSymlinksInPath().standardizedFileURL
+                if source.deletingLastPathComponent().resolvingSymlinksInPath().path == destination.path {
+                    sameFolder += 1
+                    continue
+                }
+                guard destination.path != resolved.path, !destination.path.hasPrefix(resolved.path + "/") else {
+                    throw ScriptError.executionFailed(L10n.text("不能把文件夹移入自身或其子文件夹。", "A folder cannot be moved into itself or one of its subfolders."))
+                }
+                _ = try manager.attributesOfItem(atPath: source.path)
+                var target = destination.appendingPathComponent(source.lastPathComponent)
+                var trashed: NSURL?
+                if (try? manager.attributesOfItem(atPath: target.path)) != nil {
+                    let (choice, apply) = batchChoice.map { ($0, false) } ?? cutConflict(at: target)
+                    if apply { batchChoice = choice }
+                    switch choice {
+                    case .stop: return cutMoveSummary(moved: moved, remaining: remaining.count)
+                    case .skip: continue
+                    case .keepBoth:
+                        target = uniqueDestinationURL(in: destination, preferredName: source.deletingPathExtension().lastPathComponent, pathExtension: source.pathExtension)
+                    case .replace:
+                        // Never trash an item another move in this batch still needs.
+                        guard !state.paths.contains(where: { $0 == target.path }), !publishedPaths.contains(target.path) else {
+                            throw ScriptError.executionFailed(L10n.text("冲突项目也在待移动列表中。请选择保留两者或跳过。", "The conflicting item is also queued to move. Choose Keep Both or Skip."))
+                        }
+                        try manager.trashItem(at: target, resultingItemURL: &trashed)
+                    }
+                }
+                do {
+                    try manager.moveItem(at: source, to: target)
+                } catch {
+                    if let trashed {
+                        do { try manager.moveItem(at: trashed as URL, to: target) }
+                        catch {
+                            throw ScriptError.executionFailed(L10n.text("原有项目仍在废纸篓中：\(trashed.path ?? target.lastPathComponent)", "The previous item is still in the Trash: \(trashed.path ?? target.lastPathComponent)"))
+                        }
+                    }
+                    throw error
+                }
+                FileOperationJournal.shared.recordCompleted([FileMove(source: source, destination: target)], title: L10n.text("移动", "Move"), executionID: executionID)
+                publishedPaths.insert(target.path)
+                moved += 1
+                remaining.removeAll { $0 == path }
+                if remaining.isEmpty { CutClipboard.clear() } else { try CutClipboard.save(paths: remaining) }
+                progress?(Double(index + 1) / Double(state.paths.count))
+            } catch {
+                let summary = cutMoveSummary(moved: moved, remaining: remaining.count)
+                throw ScriptError.executionFailed("\(summary) \(error.localizedDescription)")
             }
-            catch {
-                CutClipboard.save(paths: remaining)
-                throw ScriptError.executionFailed(L10n.text(
-                    "已移动 \(moved) 项，未完成的 \(remaining.count) 项仍保留为待移动。原因：\(error.localizedDescription)",
-                    "Moved \(moved) items. \(remaining.count) unfinished items are still ready to paste. Reason: \(error.localizedDescription)"
-                ))
-            }
-            moved += 1
-            remaining.removeAll { $0 == path }
-            if remaining.isEmpty { CutClipboard.clear() } else { CutClipboard.save(paths: remaining) }
         }
-        if moved == 0 {
+        if sameFolder == state.paths.count {
             return L10n.text("文件已在目标文件夹中，无需移动。", "The files are already in this folder; nothing was moved.")
         }
-        return L10n.text("已移动 \(moved) 项到“\(destination.lastPathComponent)”。", "Moved \(moved) items to “\(destination.lastPathComponent)”.")
+        return cutMoveSummary(moved: moved, remaining: remaining.count)
+    }
+
+    private static func cutMoveSummary(moved: Int, remaining: Int) -> String {
+        L10n.text("已移动 \(moved) 项，剩余 \(remaining) 项待粘贴。", "Moved \(moved) items. \(remaining) items remain ready to paste.")
     }
 
     /// 把所选项目移动/复制到指定目标文件夹(目标必填;面板选择由 UI 路径完成)。
@@ -739,17 +847,16 @@ extension NativeActionExecutor {
 
     @MainActor
     private static func showArchivePasswordPrompt(_ archiveName: String, retry: Bool) -> String? {
-        let alert = NSAlert()
+        let alert = PromptAlert()
         alert.messageText = retry ? L10n.text("密码不正确，请重试", "Incorrect Password. Try Again") : L10n.text("输入解压密码", "Enter Archive Password")
         alert.informativeText = L10n.text("压缩包“\(archiveName)”需要密码。", "The archive “\(archiveName)” requires a password.")
-        let field = NSSecureTextField(frame: NSRect(x: 0, y: 0, width: 280, height: 24))
+        let field = PromptSecureTextField(frame: NSRect(x: 0, y: 0, width: 280, height: 24))
         field.placeholderString = L10n.text("密码", "Password")
+        alert.focusedView = field
         alert.accessoryView = field
         alert.addButton(withTitle: L10n.text("解压", "Extract"))
         alert.addButton(withTitle: L10n.text("取消", "Cancel"))
-        alert.window.initialFirstResponder = field
-        NSApp.activate(ignoringOtherApps: true)
-        return alert.runModal() == .alertFirstButtonReturn ? field.stringValue : nil
+        return ForegroundPrompt.run(alert) == .alertFirstButtonReturn ? field.stringValue : nil
     }
 
     // MARK: - 其他工具

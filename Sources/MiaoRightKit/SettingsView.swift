@@ -7,6 +7,7 @@ struct SettingsView: View {
     var page: PreferencePage = .general
     var updateRequestID: Int = 0
     @Environment(MonitoredFolderService.self) private var folders
+    @Environment(\.colorScheme) private var colorScheme
     @State private var history = ClipboardHistoryService.shared
     @State private var status: ExtensionStatus?
     @State private var authorized = AutoPaste.isAuthorized()
@@ -63,6 +64,10 @@ struct SettingsView: View {
             PreferenceHeader(title: L10n.text("剪贴板", "Clipboard"), subtitle: L10n.text("找回刚才复制的文字、图片和文件。", "Find recently copied text, images, and files."))
             PreferenceRow(title: L10n.text("记录剪贴板历史", "Record Clipboard History"), icon: "clock.arrow.circlepath", detail: L10n.text("仅保存在这台 Mac 上，可随时暂停", "Saved only on this Mac; pause at any time")) {
                 Toggle(L10n.text("记录剪贴板历史", "Record Clipboard History"), isOn: Binding(get: { history.recordingEnabled }, set: { history.setRecordingEnabled($0) })).labelsHidden().toggleStyle(.switch)
+            }
+            PreferenceRow(title: L10n.text("剪切快捷键", "Cut Shortcut"), icon: "scissors",
+                          detail: L10n.text("在 Finder 前台时剪切选中文件；其他应用保持原生剪切", "Cuts selected files when Finder is frontmost; other apps keep native cut")) {
+                HotkeyRecorderView(shortcut: .cutFiles)
             }
             PreferenceRow(title: L10n.text("呼出快捷键", "Toggle Shortcut"), icon: "keyboard") { HotkeyRecorderView() }
             PreferenceRow(title: L10n.text("粘贴倒数第二条", "Paste Second-Most-Recent Item"), icon: "doc.on.clipboard",
@@ -137,11 +142,17 @@ struct SettingsView: View {
                     set: { L10n.setLanguage($0) }
                 )) { ForEach(AppLanguage.allCases, id: \.self) { Text($0.displayName).tag($0) } }.labelsHidden().fixedSize()
             }
-            PreferenceRow(title: L10n.text("外观", "Appearance"), icon: "circle.lefthalf.filled", detail: L10n.text("浅色与深色均保留半透明毛玻璃", "Translucent frosted glass in both light and dark appearances")) {
+            PreferenceRow(title: L10n.text("外观", "Appearance"), icon: "circle.lefthalf.filled", detail: L10n.text("设置妙右窗口的浅色或深色外观", "Choose a light or dark appearance for MiaoRight")) {
                 Picker(L10n.text("外观", "Appearance"), selection: $appearance) {
                     ForEach(AppearanceMode.allCases, id: \.self) { Text($0.displayName).tag($0) }
-                }.labelsHidden().fixedSize().onChange(of: appearance) { _, mode in AppearanceManager.current = mode }
+                }
+                .labelsHidden()
+                .fixedSize()
+                // Recreate the native menu when the appearance changes so it cannot reuse stale colors.
+                .id(appearance)
+                .id(colorScheme)
             }
+            .onChange(of: appearance) { _, mode in AppearanceManager.current = mode }
             PreferenceRow(title: L10n.text("生效范围", "Where to Show Actions"), icon: "folder") {
                 Picker(L10n.text("生效范围", "Where to Show Actions"), selection: $allFolders) {
                     Text(L10n.text("所有文件夹", "All Folders")).tag(true)

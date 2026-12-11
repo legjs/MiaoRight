@@ -17,19 +17,22 @@ public struct ClipboardItem: Codable, Identifiable, Equatable {
     public var content: String
     public var date: Date
     public var isFavorite: Bool
+    /// 剪切来源标记:由妙右剪贴操作写入的记录可执行移动语义粘贴
+    public var isCut: Bool
     /// image 专用:本次会话内的原图内存缓存(不持久化)
     public var sourceImage: Data?
 
-    public init(id: UUID = UUID(), kind: ClipboardKind, content: String, date: Date = Date(), isFavorite: Bool = false) {
+    public init(id: UUID = UUID(), kind: ClipboardKind, content: String, date: Date = Date(), isFavorite: Bool = false, isCut: Bool = false) {
         self.id = id
         self.kind = kind
         self.content = content
         self.date = date
         self.isFavorite = isFavorite
+        self.isCut = isCut
     }
 
     public enum CodingKeys: String, CodingKey {
-        case id, kind, content, date, isFavorite
+        case id, kind, content, date, isFavorite, isCut
     }
 
     public init(from decoder: Decoder) throws {
@@ -39,6 +42,7 @@ public struct ClipboardItem: Codable, Identifiable, Equatable {
         content = try c.decode(String.self, forKey: .content)
         date = try c.decode(Date.self, forKey: .date)
         isFavorite = try c.decodeIfPresent(Bool.self, forKey: .isFavorite) ?? false
+        isCut = try c.decodeIfPresent(Bool.self, forKey: .isCut) ?? false
     }
 
     public func encode(to encoder: Encoder) throws {
@@ -48,6 +52,7 @@ public struct ClipboardItem: Codable, Identifiable, Equatable {
         try c.encode(content, forKey: .content)
         try c.encode(date, forKey: .date)
         try c.encode(isFavorite, forKey: .isFavorite)
+        try c.encode(isCut, forKey: .isCut)
     }
 }
 
@@ -135,6 +140,21 @@ public final class ClipboardHistoryService {
         moveToTop(item)
 
         return true
+    }
+
+    /// 外部写入系统剪贴板后调用，避免监听器把这条记录重复入库。
+    public func markExternalPasteboardWrite() {
+        lastChangeCount = NSPasteboard.general.changeCount
+    }
+
+    /// 剪切动作写入历史：不受「记录剪贴板历史」开关限制，否则快捷键粘贴没有数据源。
+    @discardableResult
+    public func recordFiles(_ paths: [String], isCut: Bool = true) -> Bool {
+        let content = paths.joined(separator: "\n")
+        guard !content.isEmpty else { return false }
+        let saved = record(.init(kind: .files, content: content, isCut: isCut))
+        if saved { feedback = nil }
+        return saved
     }
 
     func pastePreviousItem() async {

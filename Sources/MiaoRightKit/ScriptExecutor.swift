@@ -177,7 +177,7 @@ public final class ScriptExecutor: @unchecked Sendable {
 
         // Listen for execution signal from extension (notification is just a trigger)
         DistributedNotificationCenter.default().addObserver(
-            forName: NSNotification.Name("com.miaoright.executeScript"),
+            forName: CrossProcessNotifications.executeScript,
             object: nil,
             queue: .main
         ) { [weak self] _ in
@@ -336,12 +336,62 @@ public final class ScriptExecutor: @unchecked Sendable {
             return
         }
         let id = UUID()
+        if NativeAction(script: script) == .pasteItems {
+            if AppGroup.isIsolated {
+                await executeTracked(script: script, withPaths: paths, parameter: parameter, executionID: id)
+            } else {
+                await moveWithProgress(script: script, paths: paths, id: id)
+            }
+            return
+        }
         if NativeAction(script: script) == .extractZIPHere, !AppGroup.isIsolated {
             await extractWithProgress(script: script, paths: paths, parameter: parameter, id: id)
             return
         }
         await FileTaskContext.$executionID.withValue(id) {
             await executeTracked(script: script, withPaths: paths, parameter: parameter, executionID: id)
+        }
+    }
+
+    @MainActor
+    private func moveWithProgress(script: Script, paths: [String], id: UUID) async {
+        let presentation = FileTaskPresentation.shared
+        guard !presentation.isBusy else { return }
+        presentation.isBusy = true
+        presentation.extractionProgress = nil
+        let showProgress = Task {
+            do { try await Task.sleep(for: .milliseconds(700)) } catch { return }
+            presentation.showExtractionProgress(moving: true)
+        }
+        let result = await executeTracked(script: script, withPaths: paths, parameter: nil, executionID: id) { fraction in
+            Task { @MainActor in
+                guard !showProgress.isCancelled else { return }
+                presentation.extractionProgress = fraction
+            }
+        }
+        showProgress.cancel()
+        presentation.closeExtractionProgress()
+        presentation.isBusy = false
+        if result.success, !result.outputPaths.isEmpty {
+            NSWorkspace.shared.activateFileViewerSelecting(result.outputPaths.map { URL(fileURLWithPath: $0) })
+        }
+        if !result.success,
+           let error = result.error, let pending = CutClipboard.load() {
+            let alert = NSAlert()
+            alert.messageText = L10n.text("移动未完成", "Move Incomplete")
+            alert.informativeText = error
+            NSApp.activate(ignoringOtherApps: true)
+            alert.addButton(withTitle: L10n.text("保留待粘贴项目", "Keep Pending Items"))
+            alert.addButton(withTitle: L10n.text("重试", "Retry"))
+            alert.addButton(withTitle: L10n.text("取消剪切", "Cancel Cut"))
+            let response = alert.runModal()
+            guard CutClipboard.load()?.timestamp == pending.timestamp else { return }
+            if response == .alertSecondButtonReturn {
+                Task { await self.execute(script: script, withPaths: paths) }
+            } else if response == .alertThirdButtonReturn {
+                NativeActionExecutor.cancelCut()
+                MenuBarController.shared.refreshCutStatus()
+            }
         }
     }
 
@@ -372,10 +422,11 @@ public final class ScriptExecutor: @unchecked Sendable {
         }
     }
 
-    private func executeTracked(script: Script, withPaths paths: [String], parameter: String?, executionID: UUID) async {
+    @discardableResult
+    private func executeTracked(script: Script, withPaths paths: [String], parameter: String?, executionID: UUID, progress: (@Sendable (Double) -> Void)? = nil) async -> ScriptExecutionResult {
         let result: Result<String, ScriptError>
         if let nativeAction = NativeAction(script: script), nativeAction.requiresNativeRuntime {
-            result = await executeNativeAction(nativeAction, paths: paths, parameter: parameter)
+            result = await executeNativeAction(nativeAction, paths: paths, parameter: parameter, executionID: executionID, progress: progress)
         } else {
             result = switch script.type {
             case .bash:
@@ -405,7 +456,13 @@ public final class ScriptExecutor: @unchecked Sendable {
         // Update on main thread and post notification
         await MainActor.run {
             ScriptExecutor.lastResult = executionResult
-            if !executionResult.outputPaths.isEmpty || executionResult.undoID != nil { ActionResultPresentation.shared.present(executionResult) }
+            if NativeAction(script: script) == .pasteItems {
+                if !executionResult.outputPaths.isEmpty || executionResult.undoID != nil {
+                    MenuBarController.shared.rememberPasteResult(executionResult)
+                }
+            } else if !executionResult.outputPaths.isEmpty || executionResult.undoID != nil {
+                ActionResultPresentation.shared.present(executionResult)
+            }
             NotificationCenter.default.post(
                 name: ScriptExecutor.executionCompletedNotification,
                 object: nil,
@@ -418,8 +475,8 @@ public final class ScriptExecutor: @unchecked Sendable {
         // touches AppKit/notifications. Acting on a non-standard sink replaces
         // the standard completion notification so we never double-notify.
         await surface(sink: Self.outputSink(for: script, result: executionResult), result: executionResult, script: script)
-
-}
+        return executionResult
+    }
 
     // MARK: - Output Surfacing
 
@@ -429,7 +486,8 @@ public final class ScriptExecutor: @unchecked Sendable {
     /// Any explicitly chosen mode overrides that suppression and surfaces the
     /// result the way the user asked.
     static func outputSink(for script: Script, result: ScriptExecutionResult) -> OutputSink {
-        switch script.outputMode {
+        if NativeAction(script: script) == .pasteItems { return .none }
+        return switch script.outputMode {
         case .standard:
             // Keep today's behavior: scripts that raise their own notification
             // (display notification / osascript -e) stay silent so we don't
@@ -453,6 +511,8 @@ public final class ScriptExecutor: @unchecked Sendable {
     /// 组合动作(composed)按定义中是否含破坏性原子自动推导 ——
     /// 保护跟着积木走,不依赖手写配置;其他类型沿用显式 confirmBeforeRun。
     static func shouldConfirm(_ script: Script, parameter: String? = nil) -> Bool {
+        // Choosing Paste Here authorizes the move. Replacement still prompts in the move engine.
+        if NativeAction(script: script) == .pasteItems { return false }
         // With no preset destination, the folder picker's Move button is the confirmation.
         // A supplied destination still follows the normal destructive-action confirmation.
         if NativeAction(script: script) == .moveToFavoriteFolder, parameter == nil { return false }
@@ -476,9 +536,8 @@ public final class ScriptExecutor: @unchecked Sendable {
         NSApp.activate(ignoringOtherApps: true)
 
         let alert = NSAlert()
-        let count = script.name == ActionID.paste ? (CutClipboard.load()?.paths.count ?? 0) : itemCount
         let title = ActionNames.name(script.name)
-        alert.messageText = L10n.text("对 \(count) 个项目执行“\(title)”？", "Run “\(title)” on \(count) items?")
+        alert.messageText = L10n.text("对 \(itemCount) 个项目执行“\(title)”？", "Run “\(title)” on \(itemCount) items?")
         alert.informativeText = L10n.text("此操作会修改或移动文件，请确认后继续。", "This action changes or moves files. Confirm to continue.")
         alert.alertStyle = .warning
         alert.addButton(withTitle: L10n.text("继续", "Continue"))
@@ -756,7 +815,9 @@ public final class ScriptExecutor: @unchecked Sendable {
         private func executeNativeAction(
             _ action: NativeAction,
             paths: [String],
-            parameter: String?
+            parameter: String?,
+            executionID: UUID,
+            progress: (@Sendable (Double) -> Void)?
         ) async -> Result<String, ScriptError> {
             do {
                 let output: String
@@ -764,6 +825,15 @@ public final class ScriptExecutor: @unchecked Sendable {
                     output = try await MainActor.run {
                         try NativeActionExecutor.executeUIAction(action, paths: paths, parameter: parameter)
                     }
+                } else if action == .copyPath || action == .copyFilename {
+                    output = try await MainActor.run {
+                        try NativeActionExecutor.execute(action, paths: paths, parameter: parameter)
+                    }
+                } else if action == .pasteItems {
+                    output = try await Task.detached(priority: .userInitiated) {
+                        let urls = paths.map { URL(fileURLWithPath: $0).standardizedFileURL }
+                        return try NativeActionExecutor.pasteItems(urls, executionID: executionID, progress: progress)
+                    }.value
                 } else {
                     output = try NativeActionExecutor.execute(action, paths: paths, parameter: parameter)
                 }

@@ -190,20 +190,6 @@ class FinderSync: FIFinderSync {
             item.target = self
             item.tag = currentScripts.count
             currentScripts.append(script)
-            if entry.name == "压缩…" {
-                let submenu = NSMenu(title: title)
-                submenu.autoenablesItems = false
-                for choice in QuickMenuPlan.compressionChoices {
-                    let action = choice.parameter == "encrypted" ? #selector(executeEncryptedCompression(_:)) : #selector(executeScript(_:))
-                    let option = NSMenuItem(title: choice.title, action: action, keyEquivalent: "")
-                    option.target = self
-                    option.tag = item.tag
-                    option.image = tintedSFSymbol(name: choice.icon, accessibilityDescription: nil)
-                    submenu.addItem(option)
-                }
-                item.action = nil
-                item.submenu = submenu
-            }
             item.isEnabled = script.name != ActionID.paste || CutClipboard.load() != nil
             item.image = tintedSFSymbol(name: entry.icon, accessibilityDescription: nil)
             if script.name == ActionID.deletePermanently {
@@ -253,10 +239,6 @@ class FinderSync: FIFinderSync {
 
     @objc func executeScript(_ sender: AnyObject?) {
         submitExecution(from: sender, parameter: nil)
-    }
-
-    @objc private func executeEncryptedCompression(_ sender: AnyObject?) {
-        submitExecution(from: sender, parameter: "encrypted")
     }
 
 
